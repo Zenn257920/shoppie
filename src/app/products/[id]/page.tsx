@@ -2,6 +2,8 @@ import { notFound } from "next/navigation";
 import { getProductById } from "@/lib/products";
 import { formatKs } from "@/lib/utils";
 import { VariantPicker } from "@/components/shop/VariantPicker";
+import { productPastel } from "@/components/shop/ProductCard";
+import { Badge } from "@/components/ui/badge";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +23,7 @@ export default async function ProductPage({
 
   return (
     <div className="grid gap-8 md:grid-cols-2">
-      <div className="flex aspect-[4/5] items-center justify-center overflow-hidden rounded-[20px] bg-lemon font-display text-6xl font-extrabold text-ink/40">
+      <div className={`flex aspect-[4/5] items-center justify-center overflow-hidden rounded-[20px] font-display text-6xl font-extrabold text-ink/40 ${productPastel(product.category, 0)}`}>
         {product.imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -36,11 +38,7 @@ export default async function ProductPage({
       <div>
         <div className="flex items-start gap-2">
           <h1 className="text-2xl font-bold">{product.name}</h1>
-          {product.isSample && (
-            <span className="shrink-0 rounded-full bg-cream px-2 py-0.5 text-xs text-ink">
-              နမူနာ
-            </span>
-          )}
+          {product.isSample && <Badge className="shrink-0">နမူနာ</Badge>}
         </div>
         <p className="mt-1 text-sm text-muted-foreground">{product.category}</p>
         <p className="mt-3 text-xl font-semibold">{price}</p>

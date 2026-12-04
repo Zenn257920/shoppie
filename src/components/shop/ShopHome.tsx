@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import type { ProductWithVariants } from "@/lib/utils";
 import { ProductCard } from "./ProductCard";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
 /** Client-side search + category filter over the server-fetched list. */
 export function ShopHome({ products }: { products: ProductWithVariants[] }) {
@@ -24,14 +25,20 @@ export function ShopHome({ products }: { products: ProductWithVariants[] }) {
   });
 
   return (
-    <div>
+    <div id="products" className="scroll-mt-24">
+      <div className="mb-4">
+        <h2 className="font-display text-2xl font-extrabold tracking-[-0.02em]">
+          New arrivals
+        </h2>
+        <p className="text-sm text-muted-foreground">ပစ္စည်းအသစ်များ</p>
+      </div>
       <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center">
-        <input
+        <Input
           type="search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search products…"
-          className="flex-1 rounded-full border border-ink/15 bg-white px-4 py-2 text-ink outline-none focus:border-ink"
+          className="flex-1"
         />
         <div className="flex flex-wrap gap-2" aria-label="Category filter">
           {["all", ...categories].map((c) => (

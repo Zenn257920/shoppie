@@ -1,20 +1,64 @@
-import Link from "next/link";
+"use client";
 
-/** Admin section navigation. */
-export function AdminNav() {
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { ArrowLeft, LayoutDashboard, Package, ShoppingBag } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+const NAV_ITEMS = [
+  { href: "/admin", label: "Dashboard", icon: LayoutDashboard, exact: true },
+  { href: "/admin/products", label: "Products", icon: Package, exact: false },
+  { href: "/admin/orders", label: "Orders", icon: ShoppingBag, exact: false },
+];
+
+/**
+ * Admin navigation (DESIGN.md §13). Active item = black pill with
+ * cream text — never a faint grey. `orientation` picks the sidebar
+ * (desktop, vertical) or the top bar (mobile, horizontal).
+ */
+export function AdminNav({ orientation = "horizontal" }: { orientation?: "vertical" | "horizontal" }) {
+  const pathname = usePathname();
+
+  const isActive = (href: string, exact: boolean) =>
+    exact ? pathname === href : pathname.startsWith(href);
+
   return (
-    <nav className="mb-6 flex gap-4 border-b pb-3 text-sm">
-      <Link href="/admin" className="hover:underline">
-        Dashboard
-      </Link>
-      <Link href="/admin/products" className="hover:underline">
-        Products
-      </Link>
-      <Link href="/admin/orders" className="hover:underline">
-        Orders
-      </Link>
-      <Link href="/" className="ml-auto hover:underline">
-        ← Back to shop
+    <nav
+      className={cn(
+        "flex gap-2 text-sm",
+        orientation === "vertical" ? "flex-col" : "flex-row flex-wrap items-center",
+      )}
+      aria-label="Admin"
+    >
+      {NAV_ITEMS.map((item) => {
+        const active = isActive(item.href, item.exact);
+        const Icon = item.icon;
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            aria-current={active ? "page" : undefined}
+            className={cn(
+              "flex items-center gap-2 rounded-full px-3 py-2 font-bold transition-colors",
+              active
+                ? "bg-ink text-cream"
+                : "text-ink hover:bg-ink/5",
+            )}
+          >
+            <Icon className="size-4" />
+            {item.label}
+          </Link>
+        );
+      })}
+      <Link
+        href="/"
+        className={cn(
+          "flex items-center gap-2 rounded-full px-3 py-2 text-ink transition-colors hover:bg-ink/5",
+          orientation === "vertical" && "mt-2 border-t border-ink/10 pt-4",
+        )}
+      >
+        <ArrowLeft className="size-4" />
+        Back to shop
       </Link>
     </nav>
   );

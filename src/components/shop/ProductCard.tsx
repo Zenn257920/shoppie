@@ -2,8 +2,8 @@ import Link from "next/link";
 import { formatKs, type ProductWithVariants } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 
-const pastels = ["bg-lemon", "bg-blueberry", "bg-pistachio", "bg-strawberry", "bg-apricot"];
-function productPastel(category: string, index: number) {
+export const pastels = ["bg-lemon", "bg-blueberry", "bg-pistachio", "bg-strawberry", "bg-apricot"];
+export function productPastel(category: string, index: number) {
   const key = category.toLowerCase();
   if (key.includes("t-shirt") || key.includes("tee")) return pastels[0];
   if (key.includes("shirt")) return pastels[1];

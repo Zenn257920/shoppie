@@ -1,9 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { ORDER_STATUS_LABELS, type OrderStatus } from "@/lib/constants";
 import { formatKs } from "@/lib/utils";
 import { useOrdersByPhone } from "@/hooks/useOrders";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
+import { OrderStatusBadge } from "@/components/ui/order-status-badge";
 
 /** Guest order tracking — enter the phone used at checkout. */
 export default function OrdersPage() {
@@ -13,7 +16,9 @@ export default function OrdersPage() {
 
   return (
     <div>
-      <h1 className="mb-4 text-2xl font-bold">Track your order</h1>
+      <h1 className="mb-4 font-display text-2xl font-extrabold tracking-[-0.02em]">
+        Track your order
+      </h1>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -21,24 +26,32 @@ export default function OrdersPage() {
         }}
         className="mb-6 flex gap-2"
       >
-        <input
+        <Input
           value={phoneInput}
           onChange={(e) => setPhoneInput(e.target.value)}
           required
           inputMode="tel"
           placeholder="Phone used at checkout (09-...)"
-          className="flex-1 rounded-xl border border-ink/15 bg-white px-3 py-2"
+          className="flex-1"
         />
-        <button
-          type="submit"
-          className="rounded-full bg-ink px-4 py-2 text-cream"
-        >
-          Track
-        </button>
+        <Button type="submit">Track</Button>
       </form>
 
-      {isLoading && <p className="text-muted-foreground">Loading…</p>}
-      {error && <p className="text-ink">Could not load orders.</p>}
+      {isLoading && (
+        <ul className="space-y-4" aria-label="Loading orders">
+          {[0, 1].map((i) => (
+            <li key={i} className="rounded-[20px] border border-ink/10 bg-white p-4">
+              <div className="flex justify-between gap-2">
+                <Skeleton className="h-5 w-48" />
+                <Skeleton className="h-5 w-20 rounded-full" />
+              </div>
+              <Skeleton className="mt-2 h-4 w-64" />
+              <Skeleton className="mt-3 h-4 w-3/4" />
+            </li>
+          ))}
+        </ul>
+      )}
+      {error && <p className="text-sm font-bold text-destructive">Could not load orders.</p>}
       {orders && orders.length === 0 && (
         <p className="text-muted-foreground">No orders found for this phone number.</p>
       )}
@@ -46,13 +59,11 @@ export default function OrdersPage() {
         <ul className="space-y-4">
           {orders.map((o) => (
             <li key={o.id} className="rounded-[20px] border border-ink/10 bg-white p-4">
-              <div className="flex justify-between gap-2">
-                <p className="font-medium">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-bold">
                   Order {o.id.slice(0, 8)} · {formatKs(o.totalAmount)}
                 </p>
-                <span className="rounded-full bg-lemon px-2 py-0.5 text-xs">
-                  {ORDER_STATUS_LABELS[o.status as OrderStatus] ?? o.status}
-                </span>
+                <OrderStatusBadge status={o.status} />
               </div>
               <p className="mt-1 text-sm text-muted-foreground">
                 {new Date(o.createdAt).toLocaleString()} · {o.paymentMethod} ·{" "}

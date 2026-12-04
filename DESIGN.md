@@ -311,3 +311,63 @@ becomes a pill too.
   `next/font/google`) — shadcn does not set fonts.
 - Do not install extra shadcn components "just in case" — add one when a
   page actually needs it.
+
+## 13. UI patterns (added 2026-12-04 — shop feel, buttons, admin shell)
+
+### Active-state rule (one rule everywhere)
+
+Active = **black pill** (`bg-ink text-cream`, bold) or **ink underline**
+(bold + `underline underline-offset-4 decoration-2`). Never a faint grey.
+- Header nav (current page), category filter pills (shadcn `Button`
+  `variant="default"`), size/color pickers (selected = `default`), admin
+  nav (black pill). Use `aria-current="page"` / `aria-pressed` on the
+  active item.
+
+### Buttons
+
+Every button is the shadcn `Button` — no raw `<button>` styled by hand.
+Quantity steppers use `variant="secondary" size="icon"`; the minus
+button is `disabled` at quantity 1. Delete / destructive actions use
+`variant="ghost"` + `text-destructive`. Every submit button shows its
+busy label while disabled (`disabled:opacity-50` comes from the Button).
+
+### Shop storefront
+
+The home page opens with a small hero strip (pastel panel, wordmark,
+one original tagline line, "Shop now" anchor to `#products`) and a
+"New arrivals" / "ပစ္စည်းအသစ်များ" heading above the grid — so the shop
+reads as a shop, not a dashboard. No Scoop-style sections, no copied
+copy. Product detail uses the same category pastel as the card
+(`productPastel` from `ProductCard.tsx`).
+
+### Cart
+
+Two-column on desktop (`lg:grid-cols-[1fr_320px]`), summary card
+`lg:sticky lg:top-24`. Line rows show a thumbnail (real image, else the
+pastel panel + first letter — same rule as the product card), a stepper,
+the line total and a ghost Remove button. Empty cart = icon + message +
+"Continue shopping" button.
+
+### Loading skeletons
+
+`src/components/ui/skeleton.tsx` — hand-written shadcn-style Skeleton
+(`animate-pulse`, `bg-ink/10`, never grey). Every route has a
+`loading.tsx` matching its layout (`/`, `/products/[id]`, `/cart`,
+`/orders`, `/admin`, `/admin/products`, `/admin/orders`). Where TanStack
+Query `isPending` is used (`/orders`, `/admin/orders`), the skeleton
+replaces the "Loading…" text.
+
+### Admin shell
+
+`/admin` has a real admin shell: a sidebar on desktop (white card,
+"Admin" heading, icon nav with the active black pill) and a horizontal
+pill bar on mobile. Stat cards carry a lucide icon on a pastel circle.
+The dashboard shows a "Recent orders" list (latest 5, status badge,
+link to Orders). Products and orders render as proper tables on desktop
+(`hidden md:block`) and card rows on mobile (`md:hidden`).
+
+### Order status badges
+
+`src/components/ui/order-status-badge.tsx` — one mapping everywhere:
+pending = lemon, confirmed = blueberry, delivering = apricot,
+delivered = pistachio, cancelled = muted.

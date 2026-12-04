@@ -12,7 +12,7 @@ export default async function AdminProductsPage() {
   const products = await getProductsWithVariants();
   return (
     <div>
-      <h1 className="mb-4 text-2xl font-bold">Products</h1>
+      <h1 className="mb-4 font-display text-2xl font-extrabold tracking-[-0.02em]">Products</h1>
       <AddProductForm />
       {products.length === 0 ? (
         <p className="text-muted-foreground">No products yet.</p>

@@ -12,6 +12,8 @@ import {
   type PaymentMethod,
 } from "@/lib/constants";
 import { formatKs } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   clearCart,
   selectCartItems,
@@ -103,13 +105,13 @@ export default function CheckoutPage() {
         <p className="mt-4 text-sm text-muted-foreground">
           Order ID: <span className="font-mono">{placedOrderId}</span>
         </p>
-        <div className="mt-6 flex justify-center gap-4">
-          <Link href="/orders" className="underline">
-            Track your order
-          </Link>
-          <Link href="/" className="underline">
-            Continue shopping
-          </Link>
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <Button asChild>
+            <Link href="/orders">Track your order</Link>
+          </Button>
+          <Button asChild variant="secondary">
+            <Link href="/">Continue shopping</Link>
+          </Button>
         </div>
       </div>
     );
@@ -119,9 +121,9 @@ export default function CheckoutPage() {
     return (
       <div className="py-12 text-center">
         <p className="text-muted-foreground">Your cart is empty.</p>
-        <Link href="/" className="mt-4 inline-block underline">
-          Continue shopping
-        </Link>
+        <Button asChild className="mt-4">
+          <Link href="/">Continue shopping</Link>
+        </Button>
       </div>
     );
   }
@@ -132,22 +134,20 @@ export default function CheckoutPage() {
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
           <label className="mb-1 block text-sm font-medium">Name</label>
-          <input
+          <Input
             value={name}
             onChange={(e) => setName(e.target.value)}
             required
-            className="w-full rounded-xl border border-ink/15 bg-white px-3 py-2"
           />
         </div>
         <div>
           <label className="mb-1 block text-sm font-medium">Phone</label>
-          <input
+          <Input
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
             required
             inputMode="tel"
             placeholder="09-..."
-            className="w-full rounded-xl border border-ink/15 bg-white px-3 py-2"
           />
         </div>
         <div>
@@ -165,14 +165,22 @@ export default function CheckoutPage() {
         </div>
         <div>
           <p className="mb-2 text-sm font-medium">Payment method</p>
-          <div className="space-y-2">
+          <div className="flex flex-wrap gap-2">
             {PAYMENT_METHODS.map((m) => (
-              <label key={m} className="flex items-center gap-2">
+              <label
+                key={m}
+                className={`flex cursor-pointer items-center gap-2 rounded-full border px-4 py-2 text-sm transition-colors ${
+                  paymentMethod === m
+                    ? "border-ink bg-ink font-bold text-cream"
+                    : "border-ink/15 bg-white hover:border-ink"
+                }`}
+              >
                 <input
                   type="radio"
                   name="paymentMethod"
                   checked={paymentMethod === m}
                   onChange={() => setPaymentMethod(m)}
+                  className="sr-only"
                 />
                 {PAYMENT_METHOD_LABELS[m]}
               </label>
@@ -213,21 +221,18 @@ export default function CheckoutPage() {
             <span>{formatKs(total)}</span>
           </p>
         </div>
-        {error && <p className="text-sm text-ink">{error}</p>}
-        <button
-          type="submit"
-          disabled={placing}
-          className="w-full rounded-full bg-ink px-4 py-3 font-medium text-cream disabled:opacity-50"
-        >
+        {error && <p className="text-sm font-bold text-destructive">{error}</p>}
+        <Button type="submit" size="lg" className="w-full" disabled={placing}>
           {placing ? "Placing order…" : `Place order — ${formatKs(total)}`}
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
+          variant="ghost"
+          className="w-full"
           onClick={() => router.push("/cart")}
-          className="w-full text-sm text-muted-foreground underline"
         >
           Back to cart
-        </button>
+        </Button>
       </form>
     </div>
   );

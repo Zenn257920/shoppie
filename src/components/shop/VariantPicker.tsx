@@ -2,13 +2,18 @@
 
 import { useMemo, useState } from "react";
 import { useDispatch } from "react-redux";
+import { Minus, Plus } from "lucide-react";
 import { formatKs, variantPrice, type ProductWithVariants } from "@/lib/utils";
 import { addToCart } from "@/store/cartSlice";
 import { showToast } from "@/store/uiSlice";
+import { Button } from "@/components/ui/button";
 
 /**
  * Size / color picker + quantity + Add to Cart on the product page.
  * Only in-stock combinations are selectable.
+ *
+ * Selected size / color = black pill (DESIGN.md §13); the quantity
+ * minus button is disabled at 1.
  */
 export function VariantPicker({ product }: { product: ProductWithVariants }) {
   const dispatch = useDispatch();
@@ -59,22 +64,20 @@ export function VariantPicker({ product }: { product: ProductWithVariants }) {
               (v) => v.size === s && v.stock > 0,
             );
             return (
-              <button
+              <Button
                 key={s}
                 type="button"
+                size="sm"
+                variant={size === s ? "default" : "secondary"}
                 disabled={!inStock}
+                aria-pressed={size === s}
                 onClick={() => {
                   setSize(s);
                   setColor(null);
                 }}
-                className={`rounded-full border border-ink/15 px-4 py-2 text-sm ${
-                  size === s
-                    ? "border-ink bg-ink text-cream"
-                    : "bg-white hover:border-ink"
-                } disabled:opacity-40`}
               >
                 {s}
-              </button>
+              </Button>
             );
           })}
         </div>
@@ -85,18 +88,16 @@ export function VariantPicker({ product }: { product: ProductWithVariants }) {
           <p className="mb-2 text-sm font-medium">Color</p>
           <div className="flex flex-wrap gap-2">
             {colorsForSize.map((v) => (
-              <button
+              <Button
                 key={v.color}
                 type="button"
+                size="sm"
+                variant={color === v.color ? "default" : "secondary"}
+                aria-pressed={color === v.color}
                 onClick={() => setColor(v.color)}
-                className={`rounded-full border border-ink/15 px-4 py-2 text-sm ${
-                  color === v.color
-                    ? "border-ink bg-ink text-cream"
-                    : "bg-white hover:border-ink"
-                }`}
               >
                 {v.color} ({v.stock} left)
-              </button>
+              </Button>
             ))}
           </div>
         </div>
@@ -104,41 +105,47 @@ export function VariantPicker({ product }: { product: ProductWithVariants }) {
 
       <div className="flex items-center gap-4">
         <div className="flex items-center gap-2">
-          <button
+          <Button
             type="button"
+            variant="secondary"
+            size="icon"
+            disabled={quantity <= 1}
+            aria-label="Decrease quantity"
             onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-            className="rounded-xl border border-ink/15 bg-white px-3 py-2"
           >
-            −
-          </button>
-          <span className="w-6 text-center">{quantity}</span>
-          <button
+            <Minus />
+          </Button>
+          <span className="w-6 text-center font-bold">{quantity}</span>
+          <Button
             type="button"
+            variant="secondary"
+            size="icon"
+            aria-label="Increase quantity"
             onClick={() =>
               setQuantity((q) =>
                 Math.min(selected ? selected.stock : 99, q + 1),
               )
             }
-            className="rounded-xl border border-ink/15 bg-white px-3 py-2"
           >
-            +
-          </button>
+            <Plus />
+          </Button>
         </div>
         <p className="text-xl font-bold">{formatKs(price * quantity)}</p>
       </div>
 
-      <button
+      <Button
         type="button"
+        size="lg"
+        className="w-full"
         onClick={handleAdd}
         disabled={!selected || selected.stock <= 0}
-        className="w-full rounded-full bg-ink px-4 py-3 font-medium text-cream disabled:opacity-40"
       >
         {!selected
           ? "Choose size and color"
           : selected.stock <= 0
             ? "Out of stock"
             : "Add to cart"}
-      </button>
+      </Button>
     </div>
   );
 }
