@@ -37,8 +37,8 @@ export const PAYMENT_PROOF_REQUIRED: PaymentMethod[] = ["kbzpay", "wavepay"];
 // and show it on the cart + checkout pages.
 export const DELIVERY_FEE_KYATS = 0;
 
-// Payment proof uploads (v1): images only, max 5 MB, stored under
-// public/uploads. TODO(storage): production storage (S3/R2) is a later
-// decision — local files do not survive a Vercel redeploy.
+// Payment proof uploads (v1): images only, max 5 MB. Storage is
+// Vercel Blob when configured (src/lib/blob-storage.ts), otherwise local
+// files under public/uploads (dev fallback only).
 export const MAX_PROOF_FILE_MB = 5;
 export const PROOF_ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/webp"];

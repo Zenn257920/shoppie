@@ -6,15 +6,15 @@ import {
   MAX_PROOF_FILE_MB,
   PROOF_ACCEPTED_TYPES,
 } from "@/lib/constants";
+import { isBlobConfigured, uploadToBlob } from "@/lib/blob-storage";
 import { requireAdmin } from "@/lib/require-admin";
 
 /**
  * POST /api/admin/upload-image — save a product photo (admin only).
- * Same rules as the payment-proof upload: JPG/PNG/WebP only, max 5 MB,
- * stored under public/uploads with a unique filename.
- * v1 storage is local files under public/uploads. TODO(storage):
- * production storage (S3/R2) is a later decision — local files do not
- * survive a Vercel redeploy, so product photos must move before launch.
+ * Same rules as the payment-proof upload: JPG/PNG/WebP only, max 5 MB.
+ * Storage: Vercel Blob when configured (production), otherwise local
+ * files under public/uploads (dev fallback — Vercel's filesystem is
+ * read-only, so the fallback never works in production).
  * Per DESIGN.md §9 the photo should be a transparent PNG (background
  * removed, 800x1000) so it blends with the pastel product card.
  */
@@ -48,10 +48,25 @@ export async function POST(req: NextRequest) {
   }
 
   const ext = file.name.split(".").pop()?.toLowerCase() ?? "jpg";
-  const safeName = `${randomUUID()}.${ext.replace(/[^a-z0-9]/g, "") || "jpg"}`;
+  const safeExt = ext.replace(/[^a-z0-9]/g, "") || "jpg";
+  const fileName = `${randomUUID()}.${safeExt}`;
+  const key = `products/${fileName}`;
+  const buffer = Buffer.from(await file.arrayBuffer());
+
+  if (isBlobConfigured()) {
+    const url = await uploadToBlob({
+      key,
+      body: buffer,
+      contentType: file.type,
+    });
+    return NextResponse.json({ url });
+  }
+
+  console.warn(
+    "[upload-image] Vercel Blob is not configured — saving to public/uploads (dev fallback only)",
+  );
   const dir = join(process.cwd(), "public", "uploads");
   await mkdir(dir, { recursive: true });
-  const buffer = Buffer.from(await file.arrayBuffer());
-  await writeFile(join(dir, safeName), buffer);
-  return NextResponse.json({ url: `/uploads/${safeName}` });
+  await writeFile(join(dir, fileName), buffer);
+  return NextResponse.json({ url: `/uploads/${fileName}` });
 }

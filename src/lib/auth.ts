@@ -8,7 +8,8 @@ export const auth = betterAuth({
   // Register every origin the shop will live at BEFORE testing auth:
   // Better Auth rejects a reset link's redirectTo from an untrusted
   // origin with "Invalid redirectURL" (expense-tracker lesson 2026-12-01).
-  // Add the production domain here before the first Vercel deploy.
+  // Live domain is shoppie.kaunghtetzanthar.com (chosen 2026-12-04 —
+  // "shoppie", NOT "shop").
   trustedOrigins: [
     "http://localhost:3000",
     "https://shoppie.kaunghtetzanthar.com",

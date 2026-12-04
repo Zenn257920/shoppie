@@ -196,6 +196,11 @@ CSS transitions only. **Do not add framer-motion or any new dependency.**
 - One image per product (the `products.image_url` field). All sizes/colours
   of that product share it. If a colour needs its own photo later, add
   `image_url` to `variants` — do not hack it with the product image.
+- Storage: in production the photo is stored in Vercel Blob (public URL);
+  `public/uploads` is the dev-only fallback when Blob is not configured.
+  (Cloudflare R2 was tried first but dropped 2026-12-04 — activating R2
+  demands a payment card and there is none; Blob on Hobby is free, no
+  card, 1 GB storage with a hard cap.)
 
 ## 10. Never do
 

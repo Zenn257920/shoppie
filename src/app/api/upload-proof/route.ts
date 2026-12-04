@@ -6,12 +6,14 @@ import {
   MAX_PROOF_FILE_MB,
   PROOF_ACCEPTED_TYPES,
 } from "@/lib/constants";
+import { isBlobConfigured, uploadToBlob } from "@/lib/blob-storage";
 
 /**
  * POST /api/upload-proof — save a payment proof screenshot.
- * v1 storage is local files under public/uploads. TODO(storage):
- * production storage (S3/R2) is a later decision — local files do not
- * survive a Vercel redeploy, so proofs must move before launch.
+ * JPG/PNG/WebP only, max 5 MB. Storage: Vercel Blob when configured
+ * (production), otherwise local files under public/uploads (dev
+ * fallback — Vercel's filesystem is read-only, so the fallback never
+ * works in production).
  */
 export async function POST(req: NextRequest) {
   let form: FormData;
@@ -38,10 +40,25 @@ export async function POST(req: NextRequest) {
   }
 
   const ext = file.name.split(".").pop()?.toLowerCase() ?? "jpg";
-  const safeName = `${randomUUID()}.${ext.replace(/[^a-z0-9]/g, "") || "jpg"}`;
+  const safeExt = ext.replace(/[^a-z0-9]/g, "") || "jpg";
+  const fileName = `${randomUUID()}.${safeExt}`;
+  const key = `proofs/${fileName}`;
+  const buffer = Buffer.from(await file.arrayBuffer());
+
+  if (isBlobConfigured()) {
+    const url = await uploadToBlob({
+      key,
+      body: buffer,
+      contentType: file.type,
+    });
+    return NextResponse.json({ url });
+  }
+
+  console.warn(
+    "[upload-proof] Vercel Blob is not configured — saving to public/uploads (dev fallback only)",
+  );
   const dir = join(process.cwd(), "public", "uploads");
   await mkdir(dir, { recursive: true });
-  const buffer = Buffer.from(await file.arrayBuffer());
-  await writeFile(join(dir, safeName), buffer);
-  return NextResponse.json({ url: `/uploads/${safeName}` });
+  await writeFile(join(dir, fileName), buffer);
+  return NextResponse.json({ url: `/uploads/${fileName}` });
 }
