@@ -1,22 +1,121 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
+  --color-cream: var(--background);
+  --color-ink: var(--foreground);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-pistachio: var(--pistachio);
+  --color-lemon: var(--lemon);
+  --color-lemon-deep: var(--lemon-deep);
+  --color-blueberry: var(--blueberry);
+  --color-strawberry: var(--strawberry);
+  --color-apricot: var(--apricot);
+  --font-display: var(--font-baloo), var(--font-myanmar), sans-serif;
+  --font-sans: var(--font-nunito), var(--font-myanmar), sans-serif;
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
 }
 
-/* V1 is light-only: the components are designed on white cards. Dark mode
-   is a later decision — the scaffold's prefers-color-scheme block was
-   removed so cards never render light text on white. */
+:root {
+  --background: #f7f3ec;
+  --foreground: #17140f;
+  --card: #ffffff;
+  --card-foreground: #17140f;
+  --popover: #ffffff;
+  --popover-foreground: #17140f;
+  --primary: #17140f;
+  --primary-foreground: #f7f3ec;
+  --secondary: #ffffff;
+  --secondary-foreground: #17140f;
+  --muted: #efe9dd;
+  --muted-foreground: #6b665e;
+  --accent: #d5e5be;
+  --accent-foreground: #17140f;
+  --destructive: #b3261e;
+  --border: #e5dfd2;
+  --input: #e5dfd2;
+  --ring: #17140f;
+  --pistachio: #d5e5be;
+  --lemon: #f5e7a6;
+  --lemon-deep: #e4d06f;
+  --blueberry: #c9d2f2;
+  --strawberry: #f6c9cf;
+  --apricot: #f7d2b8;
+  --radius: 1.25rem;
+}
+
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+h1 {
+  font-size: clamp(2rem, 5vw, 2.5rem);
+  line-height: 1.15;
+}
+h2 {
+  font-size: clamp(1.75rem, 4vw, 2rem);
+  line-height: 1.2;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: var(--font-sans);
+}
+button {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: not-allowed;
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+main {
+  animation: enter 0.4s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  main {
+    animation: none;
+  }
 }

@@ -21,13 +21,13 @@ export default async function ProductPage({
 
   return (
     <div className="grid gap-8 md:grid-cols-2">
-      <div className="flex h-80 items-center justify-center rounded-xl bg-gray-100 text-6xl font-bold text-gray-300">
+      <div className="flex aspect-[4/5] items-center justify-center overflow-hidden rounded-[20px] bg-lemon font-display text-6xl font-extrabold text-ink/40">
         {product.imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={product.imageUrl}
             alt={product.name}
-            className="h-full w-full rounded-xl object-cover"
+            className="h-full w-full object-contain p-[10%]"
           />
         ) : (
           product.name.charAt(0)
@@ -37,17 +37,17 @@ export default async function ProductPage({
         <div className="flex items-start gap-2">
           <h1 className="text-2xl font-bold">{product.name}</h1>
           {product.isSample && (
-            <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-800">
+            <span className="shrink-0 rounded-full bg-cream px-2 py-0.5 text-xs text-ink">
               နမူနာ
             </span>
           )}
         </div>
-        <p className="mt-1 text-sm text-gray-500">{product.category}</p>
+        <p className="mt-1 text-sm text-muted-foreground">{product.category}</p>
         <p className="mt-3 text-xl font-semibold">{price}</p>
         {product.description && (
-          <p className="mt-3 text-gray-700">{product.description}</p>
+          <p className="mt-3 text-muted-foreground">{product.description}</p>
         )}
-        <p className="mt-2 text-sm text-gray-500">
+        <p className="mt-2 text-sm text-muted-foreground">
           {product.totalStock > 0
             ? `${product.totalStock} in stock`
             : "Out of stock"}

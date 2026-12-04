@@ -1,4 +1,10 @@
 import type { products, variants } from "@/db/schema";
+import { clsx, type ClassValue } from "clsx";
+import { twMerge } from "tailwind-merge";
+
+export function cn(...inputs: ClassValue[]) {
+  return twMerge(clsx(inputs));
+}
 
 /** "12500" -> "12,500 Ks" */
 export function formatKs(amount: number): string {

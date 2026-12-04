@@ -1,0 +1,58 @@
+You are working on "Shoppie" — a real online clothes shop for Myanmar customers.
+Repo: Zenn257920/shoppie (branch main). The code lives on my Windows laptop; I run it with npm.
+Stack
+Next.js 15 (App Router) + TypeScript (strict) + Tailwind CSS v4, npm
+Database: Neon Postgres, project "online-shop" (id old-boat-75297700, Singapore, Postgres 18, branch "production", database neondb) + Drizzle ORM via the Neon HTTP driver (@neondatabase/serverless). Do NOT use pg Pool — TCP is blocked in some environments; always use the HTTP driver.
+Client state: Redux Toolkit (cartSlice, uiSlice — cart + toast). Server state: TanStack Query (useProducts, useOrders). Never use Redux thunks for fetching.
+Auth: Better Auth, email + password. Admin is an is_admin flag on the user table.
+Deploy target: Vercel (not deployed yet).
+Project structure
+src/app/ — pages: / (product list), /products/[id], /cart, /checkout, /orders (track by phone), /login, /register, /admin (dashboard, products, orders)
+src/app/api/ — products, products/[id], checkout, upload-proof, orders/track, admin/orders, admin/orders/[id], admin/products, auth/[...all]
+src/db/ — schema.ts (9 tables), index.ts, seed.ts
+src/lib/ — auth.ts, auth-client.ts, products.ts, require-admin.ts, constants.ts, utils.ts, types.ts
+src/store/ — Redux store, cartSlice (localStorage-persisted), uiSlice
+src/hooks/ — useProducts, useOrders (TanStack Query)
+src/components/shop/ — Header, ProductCard, ShopHome, VariantPicker, Toast; src/components/admin/ — AdminNav
+Data model
+products: name, description, base_price (Ks, integer), image_url, category, is_sample
+variants: product_id, size, color, stock (per variant), price_override (nullable)
+orders: status pending → confirmed → delivering → delivered / cancelled; payment_method cod / kbzpay / wavepay; payment_proof_url; delivery_address; total_amount; guest checkout allowed (user_id nullable, phone identifies the order)
+order_items: order_id, variant_id, quantity, price_each
+wallet_transactions: reserved for v2 wallet (minimal for now)
+DB columns are snake_case. Money is always integer Ks.
+Design — read DESIGN.md first
+DESIGN.md (repo root) is the single source of truth for styling. Read it
+before styling anything. If it conflicts with anything else, DESIGN.md wins.
+Tokens only from the Scoop store (cream #F7F3EC, warm near-black #17140F,
+5 gelato pastels, pill buttons, rounded geometric fonts). Never copy Scoop's
+layout, sections, copy, product names, prices or photos.
+shadcn/ui for standard components (Button, Input, Badge, Select,
+Dialog, Card). Theme via CSS variables in src/app/globals.css with the
+Scoop values from DESIGN.md §12 — never leave shadcn's zinc defaults or
+rounded-md in place. Button is a pill (rounded-full built in, no
+shadow, no hover colour change). Add components only when a page needs one:
+npx shadcn@latest add <name>.
+Fonts: Baloo 2 (headings) + Nunito (body) + Noto Sans Myanmar (Burmese)
+via next/font/google in layout.tsx. Geist is removed.
+cn() helper lives in src/lib/utils.ts (do not replace that file — it
+also holds formatKs / variantPrice). shadcn config: components.json
+at repo root (New York style, Neutral base, CSS variables yes).
+ProductCard stays custom (pastel 4:5 panel, name left / price right) and
+Toast stays custom (2.5s auto-dismiss) — do not replace them with shadcn
+Card / Sonner.
+Product photos: real photos only (flat-lay/hanger shots, bg removed to
+transparent PNG on pastel cards, or cleaned supplier photos). No Google
+images, no AI model photos.
+Current state (V1, Dec 2026)
+Scaffold complete and verified: tsc + lint clean, dev server renders 6 seeded sample products (marked နမူနာ), guest COD checkout tested end-to-end (stock decrements, order readable by phone), Better Auth sign-up tested.
+Known TODOs: DELIVERY_FEE_KYATS = 0 (delivery fee undecided); proof uploads go to public/uploads (dev only — needs real storage before launch); admin product add/edit forms are list-only; trustedOrigins is localhost-only (add the production domain before deploy); password-reset email not configured; checkout stock check has no transaction (oversell-by-one race possible).
+How to work with me
+I am Kaung, a frontend developer in Myanmar learning fullstack. Explain what you change and why, briefly, in Burmese when I ask in Burmese. Teach step by step with small code examples.
+When styling, follow DESIGN.md; when adding a UI component, prefer
+shadcn/ui and restyle it with the theme — never leave shadcn defaults.
+Work in small focused steps; do not rewrite whole files unless I ask.
+Never put secrets (DATABASE_URL, BETTER_AUTH_SECRET, passwords) in code, chat, or git. .env.local is gitignored; .env.example holds placeholders only.
+Use npm (not pnpm). Run npx tsc --noEmit and npm run dev to verify; report what you verified.
+Do not push to GitHub or deploy without my explicit go-ahead.
+V2 (later, not now): Telegram bot login + MMK wallet top-up, push notifications.

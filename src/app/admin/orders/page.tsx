@@ -29,17 +29,17 @@ export default function AdminOrdersPage() {
     }
   }
 
-  if (isLoading) return <p className="text-gray-500">Loading…</p>;
-  if (error) return <p className="text-red-600">Could not load orders.</p>;
+  if (isLoading) return <p className="text-muted-foreground">Loading…</p>;
+  if (error) return <p className="text-ink">Could not load orders.</p>;
   if (!orders || orders.length === 0)
-    return <p className="text-gray-500">No orders yet.</p>;
+    return <p className="text-muted-foreground">No orders yet.</p>;
 
   return (
     <div>
       <h1 className="mb-4 text-2xl font-bold">Orders</h1>
       <ul className="space-y-4">
         {orders.map((o) => (
-          <li key={o.id} className="rounded-xl border bg-white p-4">
+          <li key={o.id} className="rounded-[20px] border border-ink/10 bg-white p-4">
             <div className="flex flex-wrap justify-between gap-2">
               <p className="font-medium">
                 {o.customerName} · {o.customerPhone} ·{" "}
@@ -49,7 +49,7 @@ export default function AdminOrdersPage() {
                 value={o.status}
                 disabled={updating === o.id}
                 onChange={(e) => changeStatus(o.id, e.target.value)}
-                className="rounded-lg border px-2 py-1 text-sm"
+                className="rounded-xl border px-2 py-1 text-sm"
               >
                 {ORDER_STATUSES.map((s) => (
                   <option key={s} value={s}>
@@ -58,7 +58,7 @@ export default function AdminOrdersPage() {
                 ))}
               </select>
             </div>
-            <p className="mt-1 text-sm text-gray-500">
+            <p className="mt-1 text-sm text-muted-foreground">
               {new Date(o.createdAt).toLocaleString()} · {o.paymentMethod} ·{" "}
               {o.deliveryAddress}
             </p>
@@ -68,7 +68,7 @@ export default function AdminOrdersPage() {
                   href={o.paymentProofUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-blue-600 underline"
+                  className="text-ink underline"
                 >
                   View payment proof
                 </a>

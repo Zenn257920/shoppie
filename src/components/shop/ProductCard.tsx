@@ -1,8 +1,20 @@
 import Link from "next/link";
 import { formatKs, type ProductWithVariants } from "@/lib/utils";
+import { Badge } from "@/components/ui/badge";
+
+const pastels = ["bg-lemon", "bg-blueberry", "bg-pistachio", "bg-strawberry", "bg-apricot"];
+function productPastel(category: string, index: number) {
+  const key = category.toLowerCase();
+  if (key.includes("t-shirt") || key.includes("tee")) return pastels[0];
+  if (key.includes("shirt")) return pastels[1];
+  if (key.includes("pant")) return pastels[2];
+  if (key.includes("dress")) return pastels[3];
+  if (key.includes("kid")) return pastels[4];
+  return pastels[index % pastels.length];
+}
 
 /** One product tile on the shop home page. */
-export function ProductCard({ product }: { product: ProductWithVariants }) {
+export function ProductCard({ product, index = 0 }: { product: ProductWithVariants; index?: number }) {
   const price =
     product.minPrice === product.maxPrice
       ? formatKs(product.minPrice)
@@ -14,33 +26,28 @@ export function ProductCard({ product }: { product: ProductWithVariants }) {
   return (
     <Link
       href={`/products/${product.id}`}
-      className="block overflow-hidden rounded-xl border bg-white transition hover:shadow-md"
+      className="block transition-transform duration-200 hover:-translate-y-1 hover:rotate-[-1.5deg]"
     >
-      <div className="flex h-40 items-center justify-center bg-gray-100 text-4xl font-bold text-gray-300">
+      <div className={`flex aspect-[4/5] items-center justify-center overflow-hidden rounded-[20px] ${productPastel(product.category, index)}`}>
         {product.imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={product.imageUrl}
             alt={product.name}
-            className="h-full w-full object-cover"
+            className="h-full w-full object-contain p-[10%]"
           />
         ) : (
-          product.name.charAt(0)
+          <span className="font-display text-6xl font-extrabold text-ink/40">{product.name.charAt(0)}</span>
         )}
       </div>
-      <div className="p-3">
-        <div className="flex items-start justify-between gap-2">
-          <h3 className="font-medium">{product.name}</h3>
-          {product.isSample && (
-            <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-800">
-              နမူနာ
-            </span>
-          )}
+      <div className="pt-3">
+        <div className="flex items-start justify-between gap-2 text-sm text-ink">
+          <h3 className="font-display font-bold leading-tight">{product.name}</h3>
+          <span className="shrink-0 font-display font-extrabold">{soldOut ? "Sold out" : price}</span>
         </div>
-        <p className="mt-1 text-sm text-gray-600">
-          {sizes} · {colors}
+        <p className="mt-1 text-[13px] text-muted-foreground">
+          {sizes} · {colors} {product.isSample && <Badge className="ml-1">နမူနာ</Badge>}
         </p>
-        <p className="mt-2 font-semibold">{soldOut ? "Sold out" : price}</p>
       </div>
     </Link>
   );

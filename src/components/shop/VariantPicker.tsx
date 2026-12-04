@@ -67,10 +67,10 @@ export function VariantPicker({ product }: { product: ProductWithVariants }) {
                   setSize(s);
                   setColor(null);
                 }}
-                className={`rounded-lg border px-4 py-2 text-sm ${
+                className={`rounded-full border border-ink/15 px-4 py-2 text-sm ${
                   size === s
-                    ? "border-black bg-black text-white"
-                    : "hover:border-gray-400"
+                    ? "border-ink bg-ink text-cream"
+                    : "bg-white hover:border-ink"
                 } disabled:opacity-40`}
               >
                 {s}
@@ -89,10 +89,10 @@ export function VariantPicker({ product }: { product: ProductWithVariants }) {
                 key={v.color}
                 type="button"
                 onClick={() => setColor(v.color)}
-                className={`rounded-lg border px-4 py-2 text-sm ${
+                className={`rounded-full border border-ink/15 px-4 py-2 text-sm ${
                   color === v.color
-                    ? "border-black bg-black text-white"
-                    : "hover:border-gray-400"
+                    ? "border-ink bg-ink text-cream"
+                    : "bg-white hover:border-ink"
                 }`}
               >
                 {v.color} ({v.stock} left)
@@ -107,7 +107,7 @@ export function VariantPicker({ product }: { product: ProductWithVariants }) {
           <button
             type="button"
             onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-            className="rounded-lg border px-3 py-2"
+            className="rounded-xl border border-ink/15 bg-white px-3 py-2"
           >
             −
           </button>
@@ -119,7 +119,7 @@ export function VariantPicker({ product }: { product: ProductWithVariants }) {
                 Math.min(selected ? selected.stock : 99, q + 1),
               )
             }
-            className="rounded-lg border px-3 py-2"
+            className="rounded-xl border border-ink/15 bg-white px-3 py-2"
           >
             +
           </button>
@@ -131,7 +131,7 @@ export function VariantPicker({ product }: { product: ProductWithVariants }) {
         type="button"
         onClick={handleAdd}
         disabled={!selected || selected.stock <= 0}
-        className="w-full rounded-lg bg-black px-4 py-3 font-medium text-white disabled:opacity-40"
+        className="w-full rounded-full bg-ink px-4 py-3 font-medium text-cream disabled:opacity-40"
       >
         {!selected
           ? "Choose size and color"

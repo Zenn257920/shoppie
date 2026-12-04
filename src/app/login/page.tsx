@@ -37,7 +37,7 @@ export default function LoginPage() {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
-            className="w-full rounded-lg border px-3 py-2"
+            className="w-full rounded-xl border border-ink/15 bg-white px-3 py-2"
           />
         </div>
         <div>
@@ -47,19 +47,19 @@ export default function LoginPage() {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
-            className="w-full rounded-lg border px-3 py-2"
+            className="w-full rounded-xl border border-ink/15 bg-white px-3 py-2"
           />
         </div>
-        {error && <p className="text-sm text-red-600">{error}</p>}
+        {error && <p className="text-sm text-ink">{error}</p>}
         <button
           type="submit"
           disabled={loading}
-          className="w-full rounded-lg bg-black px-4 py-3 font-medium text-white disabled:opacity-50"
+          className="w-full rounded-full bg-ink px-4 py-3 font-medium text-cream disabled:opacity-50"
         >
           {loading ? "Logging in…" : "Log in"}
         </button>
       </form>
-      <p className="mt-4 text-sm text-gray-600">
+      <p className="mt-4 text-sm text-muted-foreground">
         No account yet?{" "}
         <Link href="/register" className="underline">
           Register

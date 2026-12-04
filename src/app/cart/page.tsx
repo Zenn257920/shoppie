@@ -21,7 +21,7 @@ export default function CartPage() {
   if (items.length === 0) {
     return (
       <div className="py-12 text-center">
-        <p className="text-gray-600">Your cart is empty.</p>
+        <p className="text-muted-foreground">Your cart is empty.</p>
         <Link href="/" className="mt-4 inline-block underline">
           Continue shopping
         </Link>
@@ -36,14 +36,14 @@ export default function CartPage() {
         {items.map((item) => (
           <li
             key={item.variantId}
-            className="flex items-center gap-3 rounded-xl border bg-white p-3"
+            className="flex items-center gap-3 rounded-[20px] border border-ink/10 bg-white p-3"
           >
-            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-xl font-bold text-gray-300">
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-lemon text-xl font-bold text-ink/40">
               {item.productName.charAt(0)}
             </div>
             <div className="flex-1">
               <p className="font-medium">{item.productName}</p>
-              <p className="text-sm text-gray-600">
+              <p className="text-sm text-muted-foreground">
                 {item.size} · {item.color} · {formatKs(item.price)} each
               </p>
             </div>
@@ -58,7 +58,7 @@ export default function CartPage() {
                     }),
                   )
                 }
-                className="rounded-lg border px-2 py-1"
+                className="rounded-xl border px-2 py-1"
               >
                 −
               </button>
@@ -73,7 +73,7 @@ export default function CartPage() {
                     }),
                   )
                 }
-                className="rounded-lg border px-2 py-1"
+                className="rounded-xl border px-2 py-1"
               >
                 +
               </button>
@@ -84,7 +84,7 @@ export default function CartPage() {
             <button
               type="button"
               onClick={() => dispatch(removeFromCart(item.variantId))}
-              className="text-sm text-red-600 hover:underline"
+              className="text-sm text-ink hover:underline"
             >
               Remove
             </button>
@@ -92,7 +92,7 @@ export default function CartPage() {
         ))}
       </ul>
 
-      <div className="mt-6 space-y-1 rounded-xl border bg-white p-4">
+      <div className="mt-6 space-y-1 rounded-[20px] border border-ink/10 bg-white p-4">
         <p className="flex justify-between">
           <span>Subtotal</span>
           <span>{formatKs(subtotal)}</span>
@@ -112,14 +112,14 @@ export default function CartPage() {
       <div className="mt-4 flex gap-3">
         <Link
           href="/checkout"
-          className="flex-1 rounded-lg bg-black px-4 py-3 text-center font-medium text-white"
+          className="flex-1 rounded-full bg-ink px-4 py-3 text-center font-medium text-cream"
         >
           Checkout
         </Link>
         <button
           type="button"
           onClick={() => dispatch(clearCart())}
-          className="rounded-lg border px-4 py-3"
+          className="rounded-full border border-ink/15 bg-white px-4 py-3"
         >
           Clear cart
         </button>
