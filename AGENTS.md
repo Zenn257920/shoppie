@@ -2,18 +2,19 @@ You are working on "Shoppie" — a real online clothes shop for Myanmar customer
 Repo: Zenn257920/shoppie (branch main). The code lives on my Windows laptop; I run it with npm.
 Stack
 Next.js 15 (App Router) + TypeScript (strict) + Tailwind CSS v4, npm
+Framer Motion (AuthCard login/register sweep only, installed 2026-12-04).
 Database: Neon Postgres, project "online-shop" (id old-boat-75297700, Singapore, Postgres 18, branch "production", database neondb) + Drizzle ORM via the Neon HTTP driver (@neondatabase/serverless). Do NOT use pg Pool — TCP is blocked in some environments; always use the HTTP driver.
 Client state: Redux Toolkit (cartSlice, uiSlice — cart + toast). Server state: TanStack Query (useProducts, useOrders). Never use Redux thunks for fetching.
-Auth: Better Auth, email + password. Admin is an is_admin flag on the user table.
+Auth: Better Auth, email + password. Admin is an is_admin flag on the user table. AuthGate (root layout, 2026-12-04) redirects every guest to /login — the whole shop is login-walled.
 Deploy target: Vercel — live at https://shoppie.kaunghtetzanthar.com (deployed 2026-12-04).
 Project structure
 src/app/ — pages: / (product list), /products/[id], /cart, /checkout, /orders (My orders — signed-in customers only), /login, /register, /admin (dashboard, products, orders)
 src/app/api/ — products, products/[id], checkout, upload-proof, orders/mine, admin/orders, admin/orders/[id], admin/products, auth/[...all]
 src/db/ — schema.ts (9 tables), index.ts, seed.ts
-src/lib/ — auth.ts, auth-client.ts, products.ts, require-admin.ts, constants.ts, utils.ts, types.ts
+src/lib/ — auth.ts, auth-client.ts, products.ts, require-admin.ts, constants.ts, utils.ts, types.ts, admin-cache.ts, shop-cache.ts (query caches, added 2026-12-04)
 src/store/ — Redux store, cartSlice (localStorage-persisted), uiSlice
 src/hooks/ — useProducts, useOrders (TanStack Query)
-src/components/shop/ — Header, ProductCard, ShopHome, VariantPicker, Toast; src/components/admin/ — AdminNav
+src/components/shop/ — Header, ProductCard, ShopHome, VariantPicker, Toast, AuthCard, AuthGate; src/components/admin/ — AdminNav
 Data model
 products: name, description, base_price (Ks, integer), image_url, category, is_sample
 variants: product_id, size, color, stock (per variant), price_override (nullable)
@@ -45,7 +46,7 @@ Product photos: real photos only (flat-lay/hanger shots, bg removed to
 transparent PNG on pastel cards, or cleaned supplier photos). No Google
 images, no AI model photos.
 Current state (V1, Dec 2026)
-Scaffold complete and verified: tsc + lint clean, dev server renders 6 seeded sample products (marked နမူနာ), signed-in COD checkout tested end-to-end (stock decrements, order visible in My orders), Better Auth sign-up tested.
+Scaffold complete and verified: tsc + lint clean, dev server renders 6 seeded sample products (marked နမူနာ), signed-in COD checkout tested end-to-end (stock decrements, order visible in My orders), Better Auth sign-up tested. Login/register rebuilt 2026-12-04 as one animated AuthCard (video-style split card, Framer Motion 15; no social login; no Forgot Password link — shoppie has no /forgot-password route). Refactor 2026-12-04 (30c6e21): AuthGate login wall, query staleTime + cache helpers, drizzle migration 0001 (variants.stock >= 0 CHECK — in repo, NOT yet applied to Neon).
 Known TODOs: DELIVERY_FEE_KYATS = 0 (delivery fee undecided); uploads (product photos + payment proof) go to Vercel Blob in production (env BLOB_READ_WRITE_TOKEN, auto-set by Vercel when the Blob store is linked — see src/lib/blob-storage.ts) and fall back to public/uploads locally when Blob is not configured; admin product add/edit/delete forms done (2026-12-04, incl. variant order guards); trustedOrigins covers localhost:3000 + https://shoppie.kaunghtetzanthar.com (live domain, added 2026-12-04); password-reset email not configured; checkout stock check has no transaction (oversell-by-one race possible).
 How to work with me
 I am Kaung, a frontend developer in Myanmar learning fullstack. Explain what you change and why, briefly, in Burmese when I ask in Burmese. Teach step by step with small code examples.

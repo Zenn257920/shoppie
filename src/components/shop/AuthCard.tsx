@@ -1,0 +1,442 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { motion } from "framer-motion";
+import { Lock, Mail, Phone, User, type LucideIcon } from "lucide-react";
+import { useDispatch } from "react-redux";
+import { signIn, signUp } from "@/lib/auth-client";
+import { loginSchema, registerSchema } from "@/lib/auth-schema";
+import { showErrorToast, showToast } from "@/store/uiSlice";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
+
+export type AuthMode = "login" | "register";
+
+/**
+ * AuthCard — the shared login / register card, rebuilt 2026-12-04 from the
+ * "Login + Register Form with Animation" video (Code By Gaurav), restyled in
+ * Shoppie tokens: white card on cream, ink sliding panel, pill buttons,
+ * Baloo 2 headings. The video's blue #7494ec and grey gradient are NOT used.
+ *
+ * How it works (desktop): one 850×550 card, radius 30px. The form takes one
+ * half, the ink panel the other (register: form left / panel right; login:
+ * swapped). The panel is a 300%-wide ink shape with a 150px radius, so its
+ * inner edge is one big soft curve facing the form. Toggling swaps the
+ * route with router.replace, so the card remounts and the panel sweeps in
+ * from the opposite side (0.9s — the video used 1.8s, too slow for a shop)
+ * while the incoming form slides in with a delay. The switch is the outline
+ * button INSIDE the panel — no tabs, no flip, and NO social login buttons.
+ *
+ * Mobile: the panel becomes a compact ink banner on top with its toggle
+ * button, the form stacks below. Fits 320px with zero overflow.
+ *
+ * Non-password field values survive a mode toggle in `formCache` (the
+ * toggle remounts this component via router.replace). Passwords are never
+ * cached. Validation, toasts, loading states and the Better Auth calls are
+ * unchanged from the old separate forms.
+ */
+
+/** Non-password values kept across a mode toggle (remount). */
+const formCache: {
+  login?: { email: string };
+  register?: { name: string; email: string; phone: string };
+} = {};
+
+/** Panel text per mode — the video's own words. */
+const PANEL: Record<
+  AuthMode,
+  { heading: string; text: string; button: string }
+> = {
+  register: {
+    heading: "Welcome Back!",
+    text: "Already have an account?",
+    button: "Login",
+  },
+  login: {
+    heading: "Hello, Welcome!",
+    text: "Don't have an account?",
+    button: "Register",
+  },
+};
+
+/** Left edge of the 300%-wide panel shape: register → panel on the right,
+ * login → panel on the left. */
+const SHAPE_LEFT: Record<AuthMode, string> = {
+  register: "50%",
+  login: "-250%",
+};
+
+const EASE: [number, number, number, number] = [0.65, 0, 0.35, 1];
+/** Panel sweep duration (s). The video used 1.8s; 0.9s feels right here. */
+const SWEEP_SECONDS = 0.9;
+
+/** One field: placeholder-only (aria-label for screen readers), boxed
+ * light-cream fill, radius 8px like the video, lucide icon at the right.
+ * Each field also carries a matching `id` (kept from Kaung's 2026-12-04
+ * htmlFor pass on the old forms) so a label could target it. */
+function AuthField({
+  icon: Icon,
+  error,
+  ...props
+}: React.ComponentProps<typeof Input> & {
+  icon: LucideIcon;
+  error?: string;
+}) {
+  return (
+    <div>
+      <div className="relative">
+        <Input
+          {...props}
+          className="h-12 rounded-lg border-transparent bg-muted pr-11 text-base"
+        />
+        <Icon
+          aria-hidden
+          className="pointer-events-none absolute right-4 top-1/2 size-5 -translate-y-1/2 text-muted-foreground"
+        />
+      </div>
+      {error && (
+        <p className="mt-1 text-xs font-bold text-destructive">{error}</p>
+      )}
+    </div>
+  );
+}
+
+function LoginForm() {
+  const router = useRouter();
+  const dispatch = useDispatch();
+  const [email, setEmail] = useState(() => formCache.login?.email ?? "");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  /** Per-field errors from the Zod schema — small text-destructive under
+   * the field, cleared when the field is edited. */
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
+  function clearFieldError(key: string) {
+    setFieldErrors((errs) => {
+      if (!(key in errs)) return errs;
+      const next = { ...errs };
+      delete next[key];
+      return next;
+    });
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+    setFieldErrors({});
+
+    // noValidate on the form (below) lets Zod be the only validator.
+    const parsed = loginSchema.safeParse({ email, password });
+    if (!parsed.success) {
+      const errs: Record<string, string> = {};
+      for (const issue of parsed.error.issues) {
+        errs[String(issue.path[0])] ??= issue.message;
+      }
+      setFieldErrors(errs);
+      return;
+    }
+
+    setLoading(true);
+    const { error } = await signIn.email(parsed.data);
+    setLoading(false);
+    if (error) {
+      const message = error.message ?? "Login failed";
+      setError(message);
+      dispatch(showErrorToast(message));
+      return;
+    }
+    dispatch(showToast("Logged in"));
+    router.push("/");
+    router.refresh();
+  }
+
+  return (
+    <form onSubmit={handleSubmit} noValidate className="space-y-4">
+      <AuthField
+        icon={Mail}
+        type="email"
+        id="login-email"
+        placeholder="Email"
+        aria-label="Email"
+        value={email}
+        onChange={(e) => {
+          setEmail(e.target.value);
+          formCache.login = { email: e.target.value };
+          clearFieldError("email");
+        }}
+        error={fieldErrors.email}
+      />
+      <AuthField
+        icon={Lock}
+        type="password"
+        id="login-password"
+        placeholder="Password"
+        aria-label="Password"
+        value={password}
+        onChange={(e) => {
+          setPassword(e.target.value);
+          clearFieldError("password");
+        }}
+        error={fieldErrors.password}
+      />
+      {error && <p className="text-sm font-bold text-destructive">{error}</p>}
+      <Button type="submit" size="lg" className="w-full" disabled={loading}>
+        {loading ? "Logging in…" : "Log in"}
+      </Button>
+    </form>
+  );
+}
+
+function RegisterForm() {
+  const router = useRouter();
+  const dispatch = useDispatch();
+  const [name, setName] = useState(() => formCache.register?.name ?? "");
+  const [email, setEmail] = useState(() => formCache.register?.email ?? "");
+  const [phone, setPhone] = useState(() => formCache.register?.phone ?? "");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  /** Per-field errors from the Zod schema — small text-destructive under
+   * the field, cleared when the field is edited. */
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
+  function clearFieldError(key: string) {
+    setFieldErrors((errs) => {
+      if (!(key in errs)) return errs;
+      const next = { ...errs };
+      delete next[key];
+      return next;
+    });
+  }
+
+  function saveCache(next: { name: string; email: string; phone: string }) {
+    formCache.register = next;
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+    setFieldErrors({});
+
+    // noValidate on the form (below) lets Zod be the only validator.
+    const parsed = registerSchema.safeParse({ name, email, phone, password });
+    if (!parsed.success) {
+      const errs: Record<string, string> = {};
+      for (const issue of parsed.error.issues) {
+        errs[String(issue.path[0])] ??= issue.message;
+      }
+      setFieldErrors(errs);
+      return;
+    }
+
+    setLoading(true);
+    // The parsed values are used, not the raw state — email is trimmed
+    // and the phone is normalized (spaces/dashes stripped) by the schema.
+    const { error } = await signUp.email(parsed.data);
+    setLoading(false);
+    if (error) {
+      const message = error.message ?? "Registration failed";
+      setError(message);
+      dispatch(showErrorToast(message));
+      return;
+    }
+    dispatch(showToast("Account created"));
+    router.push("/");
+    router.refresh();
+  }
+
+  return (
+    <form onSubmit={handleSubmit} noValidate className="space-y-4">
+      <AuthField
+        icon={User}
+        id="register-name"
+        placeholder="Name"
+        aria-label="Name"
+        value={name}
+        onChange={(e) => {
+          setName(e.target.value);
+          saveCache({ name: e.target.value, email, phone });
+          clearFieldError("name");
+        }}
+        error={fieldErrors.name}
+      />
+      <AuthField
+        icon={Mail}
+        type="email"
+        id="register-email"
+        placeholder="Email"
+        aria-label="Email"
+        value={email}
+        onChange={(e) => {
+          setEmail(e.target.value);
+          saveCache({ name, email: e.target.value, phone });
+          clearFieldError("email");
+        }}
+        error={fieldErrors.email}
+      />
+      <AuthField
+        icon={Phone}
+        id="register-phone"
+        placeholder="Phone (optional)"
+        aria-label="Phone (optional)"
+        value={phone}
+        inputMode="tel"
+        onChange={(e) => {
+          setPhone(e.target.value);
+          saveCache({ name, email, phone: e.target.value });
+          clearFieldError("phone");
+        }}
+        error={fieldErrors.phone}
+      />
+      <AuthField
+        icon={Lock}
+        type="password"
+        id="register-password"
+        placeholder="Password"
+        aria-label="Password"
+        value={password}
+        minLength={8}
+        onChange={(e) => {
+          setPassword(e.target.value);
+          clearFieldError("password");
+        }}
+        error={fieldErrors.password}
+      />
+      {error && <p className="text-sm font-bold text-destructive">{error}</p>}
+      <Button type="submit" size="lg" className="w-full" disabled={loading}>
+        {loading ? "Creating account…" : "Register"}
+      </Button>
+    </form>
+  );
+}
+
+/** One half of the card: the form for `mode`. On desktop the inactive half
+ * fades out and slides away; on mobile it is hidden entirely. */
+function FormSide({
+  mode,
+  active,
+  children,
+}: {
+  mode: AuthMode;
+  active: boolean;
+  children: React.ReactNode;
+}) {
+  const isRegister = mode === "register";
+  return (
+    <motion.div
+      className={cn(
+        "relative w-full md:absolute md:top-0 md:h-full md:w-1/2",
+        isRegister ? "md:left-0" : "md:right-0",
+        !active && "max-md:hidden",
+      )}
+      initial={{ opacity: 0, x: isRegister ? -32 : 32 }}
+      animate={{
+        opacity: active ? 1 : 0,
+        x: active ? 0 : isRegister ? -32 : 32,
+      }}
+      transition={{ duration: 0.5, delay: active ? 0.45 : 0, ease: EASE }}
+      aria-hidden={!active}
+      style={{ pointerEvents: active ? "auto" : "none" }}
+    >
+      <div className="flex h-full items-center justify-center px-6 py-10 md:px-10">
+        <div className="w-full max-w-[360px]">
+          <h1 className="mb-6 font-display text-4xl font-extrabold tracking-[-0.02em]">
+            {isRegister ? "Registration" : "Login"}
+          </h1>
+          {/* Disabled while inactive so hidden fields can't be tabbed to. */}
+          <fieldset disabled={!active} className="contents">
+            {children}
+          </fieldset>
+        </div>
+      </div>
+    </motion.div>
+  );
+}
+
+export default function AuthCard({ mode }: { mode: AuthMode }) {
+  const router = useRouter();
+  const other: AuthMode = mode === "login" ? "register" : "login";
+  const panel = PANEL[mode];
+  /** The panel sweeps in from the opposite side on mount (the toggle swaps
+   * routes, so the card remounts and the sweep replays). */
+  const shapeFrom = SHAPE_LEFT[other];
+  const shapeTo = SHAPE_LEFT[mode];
+  const textFrom = other === "register" ? "50%" : "0%";
+  const textTo = mode === "register" ? "50%" : "0%";
+
+  function toggle() {
+    router.replace(other === "login" ? "/login" : "/register");
+  }
+
+  return (
+    <div className="mx-auto w-full max-w-[850px]">
+      <div className="relative flex flex-col overflow-hidden rounded-[30px] bg-white shadow-[0_20px_60px_rgba(23,20,15,0.15)] md:block md:h-[550px]">
+        {/* Mobile: compact ink banner on top with the toggle button. */}
+        <div className="bg-ink px-6 py-7 text-center text-cream md:hidden">
+          <h2 className="font-display text-2xl font-extrabold tracking-[-0.02em]">
+            {panel.heading}
+          </h2>
+          <p className="mt-1 text-sm text-cream/80">{panel.text}</p>
+          <Button
+            variant="secondary"
+            onClick={toggle}
+            className="mt-4 border-cream/70 bg-transparent text-cream hover:bg-cream/10 hover:text-cream"
+          >
+            {panel.button}
+          </Button>
+        </div>
+
+        <FormSide mode="register" active={mode === "register"}>
+          <RegisterForm />
+        </FormSide>
+        <FormSide mode="login" active={mode === "login"}>
+          <LoginForm />
+        </FormSide>
+
+        {/* Desktop: the ink panel sweeps across the card. The inline
+         * `left` matches the animation's start so there is no flash of
+         * the panel on the wrong side before JS runs. */}
+        <motion.div
+          aria-hidden
+          className="absolute top-0 hidden h-full w-[300%] rounded-[150px] bg-ink md:block"
+          style={{ left: shapeFrom }}
+          initial={{ left: shapeFrom }}
+          animate={{ left: shapeTo }}
+          transition={{ duration: SWEEP_SECONDS, ease: EASE }}
+        />
+        {/* Desktop: panel text rides with the panel, fading in late.
+         * (No aria-hidden here — the toggle button inside must stay in
+         * the accessibility tree.) */}
+        <motion.div
+          className="absolute top-0 hidden h-full w-1/2 md:flex md:items-center md:justify-center"
+          style={{ left: textFrom }}
+          initial={{ left: textFrom }}
+          animate={{ left: textTo }}
+          transition={{ duration: SWEEP_SECONDS, ease: EASE }}
+        >
+          <motion.div
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.35, delay: 0.55, ease: EASE }}
+            className="px-8 text-center text-cream"
+          >
+            <h2 className="font-display text-3xl font-extrabold tracking-[-0.02em]">
+              {panel.heading}
+            </h2>
+            <p className="mt-3 text-sm text-cream/80">{panel.text}</p>
+            <Button
+              variant="secondary"
+              onClick={toggle}
+              className="mt-6 h-11 border-cream/70 bg-transparent px-8 text-cream hover:bg-cream/10 hover:text-cream"
+            >
+              {panel.button}
+            </Button>
+          </motion.div>
+        </motion.div>
+      </div>
+    </div>
+  );
+}

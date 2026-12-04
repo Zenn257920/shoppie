@@ -416,3 +416,33 @@ widen it. Desktop stays exactly as it was.
 - **Fixed widths:** every `w-56` / `w-72` skeleton is capped with
   `max-w-*` or shrunk on mobile — no fixed pixel width may exceed
   the 360px viewport.
+
+## 15. Login / Register (AuthCard, added 2026-12-04)
+
+`/login` and `/register` share one `AuthCard`
+(`src/components/shop/AuthCard.tsx`), rebuilt from the "Login + Register
+Form with Animation" video — NOT a copy of its colours: Shoppie tokens
+only (white card on cream, ink sliding panel, pill buttons, Baloo 2 /
+Nunito).
+- Desktop: one 850×550 card, radius 30px. Form on one half, ink panel on
+  the other (register: form left / panel right; login: swapped). The panel
+  is a 300%-wide ink shape with 150px radius, so its inner edge is one big
+  soft curve facing the form. Switching swaps the route (`router.replace`)
+  so the card remounts and the panel sweeps in from the opposite side
+  (0.9s ease — the video used 1.8s, too slow for a shop) while the
+  incoming form slides in with a delay. The switch is the outline button
+  inside the panel ("Login" / "Register"). No tabs, no flip, and NO social
+  login buttons — the user explicitly said no social platforms.
+- Mobile: the panel becomes a compact ink banner on top with its toggle
+  button; the form stacks below. Fits 320px with zero overflow.
+- Framer Motion (`framer-motion` ^15, installed 2026-12-04) is used ONLY
+  for this card's sweep + form slide — §8's CSS-only rule still applies
+  everywhere else. No other new dependency.
+- Fields are placeholder-only (aria-label for screen readers), boxed
+  light-cream fill (`bg-muted`), radius 8px, lucide icon at the right end
+  (person / envelope / phone / padlock). Validation, toasts, loading
+  states and the Better Auth calls are unchanged from the old separate
+  forms.
+- There is deliberately NO "Forgot Password?" link: shoppie has no
+  /forgot-password route and password-reset mail is not configured (see
+  AGENTS.md TODOs) — that is a separate feature, not part of this card.
