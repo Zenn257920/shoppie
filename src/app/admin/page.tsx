@@ -73,7 +73,7 @@ export default async function AdminDashboard() {
           return (
             <div
               key={s.label}
-              className="rounded-[20px] border border-ink/10 bg-white p-4"
+              className="rounded-[20px] border border-ink/10 bg-white p-3 sm:p-4"
             >
               <div
                 className={`mb-3 flex size-10 items-center justify-center rounded-full ${s.iconBg} text-ink`}
@@ -81,7 +81,10 @@ export default async function AdminDashboard() {
                 <Icon className="size-5" />
               </div>
               <p className="text-sm text-muted-foreground">{s.label}</p>
-              <p className="mt-1 font-display text-2xl font-extrabold">
+              {/* Mobile cards are ~156px wide — a 7-digit Ks total would
+                  overflow at text-2xl, so the value is text-xl on phones
+                  and wraps instead of overflowing. */}
+              <p className="mt-1 break-words font-display text-xl font-extrabold leading-tight sm:text-2xl">
                 {s.value}
               </p>
             </div>
@@ -110,7 +113,7 @@ export default async function AdminDashboard() {
                 key={o.id}
                 className="flex flex-wrap items-center gap-2 rounded-[20px] border border-ink/10 bg-white px-4 py-3"
               >
-                <p className="min-w-0 flex-1 font-bold">
+                <p className="min-w-0 flex-1 break-words font-bold">
                   {o.customerName} · {formatKs(o.totalAmount)}
                 </p>
                 <span className="text-sm text-muted-foreground">

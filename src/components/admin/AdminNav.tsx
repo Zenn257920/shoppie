@@ -39,7 +39,7 @@ export function AdminNav({ orientation = "horizontal" }: { orientation?: "vertic
             href={item.href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "flex items-center gap-2 rounded-full px-3 py-2 font-bold transition-colors",
+              "flex min-h-10 items-center gap-2 rounded-full px-3 py-2 font-bold transition-colors",
               active
                 ? "bg-ink text-cream"
                 : "text-ink hover:bg-ink/5",
@@ -53,7 +53,7 @@ export function AdminNav({ orientation = "horizontal" }: { orientation?: "vertic
       <Link
         href="/"
         className={cn(
-          "flex items-center gap-2 rounded-full px-3 py-2 text-ink transition-colors hover:bg-ink/5",
+          "flex min-h-10 items-center gap-2 rounded-full px-3 py-2 text-ink transition-colors hover:bg-ink/5",
           orientation === "vertical" && "mt-2 border-t border-ink/10 pt-4",
         )}
       >

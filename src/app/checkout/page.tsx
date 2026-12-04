@@ -12,6 +12,7 @@ import {
   type PaymentMethod,
 } from "@/lib/constants";
 import { formatKs } from "@/lib/utils";
+import { checkoutSchema } from "@/lib/checkout-schema";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -39,6 +40,19 @@ export default function CheckoutPage() {
   const [error, setError] = useState("");
   const [placing, setPlacing] = useState(false);
   const [placedOrderId, setPlacedOrderId] = useState<string | null>(null);
+  /** Per-field errors from the Zod schema — same pattern as the admin
+   * ProductFormFields (small text-destructive under the field, cleared
+   * when the field is edited). */
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
+  function clearFieldError(key: string) {
+    setFieldErrors((errs) => {
+      if (!(key in errs)) return errs;
+      const next = { ...errs };
+      delete next[key];
+      return next;
+    });
+  }
 
   const needsProof = PAYMENT_PROOF_REQUIRED.includes(paymentMethod);
   const total = subtotal + DELIVERY_FEE_KYATS;
@@ -46,12 +60,29 @@ export default function CheckoutPage() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
+    setFieldErrors({});
     if (items.length === 0) {
       setError("Your cart is empty.");
       return;
     }
-    if (needsProof && !proofFile) {
-      setError("Please attach your payment proof screenshot.");
+    // noValidate on the form (below) lets Zod be the only validator —
+    // the browser's own required checks would otherwise fire first and
+    // the per-field messages would never show. proofUrl gets the chosen
+    // file's name as a presence marker — the real URL only exists after
+    // the upload below.
+    const parsed = checkoutSchema.safeParse({
+      name,
+      phone,
+      deliveryAddress: address,
+      paymentMethod,
+      proofUrl: proofFile?.name ?? null,
+    });
+    if (!parsed.success) {
+      const errs: Record<string, string> = {};
+      for (const issue of parsed.error.issues) {
+        errs[String(issue.path[0])] ??= issue.message;
+      }
+      setFieldErrors(errs);
       return;
     }
     setPlacing(true);
@@ -71,11 +102,13 @@ export default function CheckoutPage() {
       const res = await fetch("/api/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        // The parsed values are used, not the raw state — the phone is
+        // normalized (spaces/dashes stripped) by the schema.
         body: JSON.stringify({
-          customerName: name.trim(),
-          customerPhone: phone.trim(),
-          deliveryAddress: address.trim(),
-          paymentMethod,
+          customerName: parsed.data.name,
+          customerPhone: parsed.data.phone,
+          deliveryAddress: parsed.data.deliveryAddress,
+          paymentMethod: parsed.data.paymentMethod,
           paymentProofUrl,
           items: items.map((i) => ({
             variantId: i.variantId,
@@ -105,11 +138,11 @@ export default function CheckoutPage() {
         <p className="mt-4 text-sm text-muted-foreground">
           Order ID: <span className="font-mono">{placedOrderId}</span>
         </p>
-        <div className="mt-6 flex flex-wrap justify-center gap-3">
-          <Button asChild>
+        <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:justify-center">
+          <Button asChild className="w-full sm:w-auto">
             <Link href="/orders">Track your order</Link>
           </Button>
-          <Button asChild variant="secondary">
+          <Button asChild variant="secondary" className="w-full sm:w-auto">
             <Link href="/">Continue shopping</Link>
           </Button>
         </div>
@@ -131,24 +164,38 @@ export default function CheckoutPage() {
   return (
     <div>
       <h1 className="mb-4 text-2xl font-bold">Checkout</h1>
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <div>
           <label className="mb-1 block text-sm font-medium">Name</label>
           <Input
             value={name}
-            onChange={(e) => setName(e.target.value)}
-            required
+            onChange={(e) => {
+              setName(e.target.value);
+              clearFieldError("name");
+            }}
           />
+          {fieldErrors.name && (
+            <p className="mt-1 text-xs font-bold text-destructive">
+              {fieldErrors.name}
+            </p>
+          )}
         </div>
         <div>
           <label className="mb-1 block text-sm font-medium">Phone</label>
           <Input
             value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            required
+            onChange={(e) => {
+              setPhone(e.target.value);
+              clearFieldError("phone");
+            }}
             inputMode="tel"
             placeholder="09-..."
           />
+          {fieldErrors.phone && (
+            <p className="mt-1 text-xs font-bold text-destructive">
+              {fieldErrors.phone}
+            </p>
+          )}
         </div>
         <div>
           <label className="mb-1 block text-sm font-medium">
@@ -156,12 +203,19 @@ export default function CheckoutPage() {
           </label>
           <textarea
             value={address}
-            onChange={(e) => setAddress(e.target.value)}
-            required
+            onChange={(e) => {
+              setAddress(e.target.value);
+              clearFieldError("deliveryAddress");
+            }}
             rows={3}
             placeholder="Street, ward, township, city"
             className="w-full rounded-xl border border-ink/15 bg-white px-3 py-2"
           />
+          {fieldErrors.deliveryAddress && (
+            <p className="mt-1 text-xs font-bold text-destructive">
+              {fieldErrors.deliveryAddress}
+            </p>
+          )}
         </div>
         <div>
           <p className="mb-2 text-sm font-medium">Payment method</p>
@@ -169,7 +223,7 @@ export default function CheckoutPage() {
             {PAYMENT_METHODS.map((m) => (
               <label
                 key={m}
-                className={`flex cursor-pointer items-center gap-2 rounded-full border px-4 py-2 text-sm transition-colors ${
+                className={`flex min-h-10 cursor-pointer items-center gap-2 rounded-full border px-4 py-2 text-sm transition-colors ${
                   paymentMethod === m
                     ? "border-ink bg-ink font-bold text-cream"
                     : "border-ink/15 bg-white hover:border-ink"
@@ -195,9 +249,17 @@ export default function CheckoutPage() {
             <input
               type="file"
               accept="image/jpeg,image/png,image/webp"
-              onChange={(e) => setProofFile(e.target.files?.[0] ?? null)}
+              onChange={(e) => {
+                setProofFile(e.target.files?.[0] ?? null);
+                clearFieldError("proofUrl");
+              }}
               className="w-full rounded-xl border border-ink/15 bg-white px-3 py-2"
             />
+            {fieldErrors.proofUrl && (
+              <p className="mt-1 text-xs font-bold text-destructive">
+                {fieldErrors.proofUrl}
+              </p>
+            )}
             <p className="mt-1 text-xs text-muted-foreground">
               Upload the KBZPay / WavePay transfer screenshot.
             </p>

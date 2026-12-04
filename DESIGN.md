@@ -371,3 +371,40 @@ link to Orders). Products and orders render as proper tables on desktop
 `src/components/ui/order-status-badge.tsx` — one mapping everywhere:
 pending = lemon, confirmed = blueberry, delivering = apricot,
 delivered = pistachio, cancelled = muted.
+
+## 14. Mobile (360–430px) — phone first
+
+Base Tailwind classes are the phone layout; `sm` / `md` / `lg` only
+widen it. Desktop stays exactly as it was.
+
+- **No horizontal page scroll:** `overflow-x: clip` on `html, body`
+  in `globals.css` — a stray fixed width must never push the page
+  sideways.
+- **Header:** brand shrinks to `text-xl`, the "Shop" link hides (the
+  brand already links home), "Track order" shortens to "Orders", and
+  the cart pill is icon-only with its count badge. All of it fits a
+  360px screen.
+- **Tap targets:** every `Button` `size="sm"` is `h-10` (40px) and
+  every `size="icon"` is `size-10` — never a 32px stepper or pill on
+  a phone. Admin nav pills and checkout payment pills are `min-h-10`.
+- **Category pills:** one horizontally scrolling row on mobile
+  (`flex-nowrap overflow-x-auto`, hidden scrollbar) — never wrapped
+  into a tall block, never page overflow. Desktop wraps.
+- **Product cards:** 2 columns on mobile (`gap-3`), name truncates
+  with an ellipsis and the price stays on the same line
+  (`whitespace-nowrap`); the pastel panel keeps `aspect-[4/5]`.
+- **Product detail:** size/color pills wrap, quantity stepper +
+  Add to cart are full-width and easy to tap.
+- **Cart:** on mobile each line is thumbnail + name on one row and
+  the price + Remove row full-width underneath; summary card is full
+  width, Checkout / Clear cart are full width.
+- **Checkout / orders / login / register:** fields stack full width;
+  payment pills are full-width-friendly (`min-h-10`); the
+  "Order placed" actions stack vertically on mobile.
+- **Admin:** the mobile pill nav wraps; tables switch to card rows
+  below `md`; stat cards stay 2-column with the value at `text-xl`
+  on phones (a 7-digit Ks total would overflow at `text-2xl`); the
+  add/edit variant rows stack one full-width input per row on mobile.
+- **Fixed widths:** every `w-56` / `w-72` skeleton is capped with
+  `max-w-*` or shrunk on mobile — no fixed pixel width may exceed
+  the 360px viewport.

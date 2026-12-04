@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { formatKs } from "@/lib/utils";
+import { trackSchema } from "@/lib/checkout-schema";
 import { useOrdersByPhone } from "@/hooks/useOrders";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,6 +14,10 @@ export default function OrdersPage() {
   const [phoneInput, setPhoneInput] = useState("");
   const [phone, setPhone] = useState("");
   const { data: orders, isLoading, error } = useOrdersByPhone(phone);
+  /** Per-field error from the Zod schema — same pattern as the admin
+   * ProductFormFields (small text-destructive under the field, cleared
+   * when the field is edited). */
+  const [fieldError, setFieldError] = useState<string | null>(null);
 
   return (
     <div>
@@ -22,18 +27,41 @@ export default function OrdersPage() {
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          setPhone(phoneInput.trim());
+          // noValidate on the form (below) lets Zod be the only
+          // validator — the browser's own required check would otherwise
+          // fire first and the per-field message would never show.
+          const parsed = trackSchema.safeParse({ phone: phoneInput });
+          if (!parsed.success) {
+            setFieldError(
+              parsed.error.issues[0]?.message ?? "Enter a valid phone number",
+            );
+            return;
+          }
+          setFieldError(null);
+          // The parsed phone is normalized (spaces/dashes stripped), so
+          // it always matches what checkout stored.
+          setPhone(parsed.data.phone);
         }}
+        noValidate
         className="mb-6 flex gap-2"
       >
-        <Input
-          value={phoneInput}
-          onChange={(e) => setPhoneInput(e.target.value)}
-          required
-          inputMode="tel"
-          placeholder="Phone used at checkout (09-...)"
-          className="flex-1"
-        />
+        <div className="flex-1">
+          <Input
+            value={phoneInput}
+            onChange={(e) => {
+              setPhoneInput(e.target.value);
+              setFieldError(null);
+            }}
+            inputMode="tel"
+            placeholder="Phone used at checkout (09-...)"
+            className="flex-1"
+          />
+          {fieldError && (
+            <p className="mt-1 text-xs font-bold text-destructive">
+              {fieldError}
+            </p>
+          )}
+        </div>
         <Button type="submit">Track</Button>
       </form>
 
@@ -65,7 +93,7 @@ export default function OrdersPage() {
                 </p>
                 <OrderStatusBadge status={o.status} />
               </div>
-              <p className="mt-1 text-sm text-muted-foreground">
+              <p className="mt-1 break-words text-sm text-muted-foreground">
                 {new Date(o.createdAt).toLocaleString()} · {o.paymentMethod} ·{" "}
                 {o.deliveryAddress}
               </p>

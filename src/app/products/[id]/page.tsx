@@ -22,7 +22,7 @@ export default async function ProductPage({
       : `${formatKs(product.minPrice)} – ${formatKs(product.maxPrice)}`;
 
   return (
-    <div className="grid gap-8 md:grid-cols-2">
+    <div className="grid gap-6 md:grid-cols-2 md:gap-8">
       <div className={`flex aspect-[4/5] items-center justify-center overflow-hidden rounded-[20px] font-display text-6xl font-extrabold text-ink/40 ${productPastel(product.category, 0)}`}>
         {product.imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element

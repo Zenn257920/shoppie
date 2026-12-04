@@ -197,7 +197,7 @@ export function AdminProductList({
             className="rounded-[20px] border border-ink/10 bg-white p-4"
           >
             <div className="flex justify-between gap-2">
-              <p className="font-medium">
+              <p className="min-w-0 font-medium">
                 {p.name} · {p.category}
                 {p.isSample && (
                   <span className="ml-2 rounded-full bg-cream px-2 py-0.5 text-xs text-ink">
@@ -205,7 +205,7 @@ export function AdminProductList({
                   </span>
                 )}
               </p>
-              <p className="text-sm text-muted-foreground">
+              <p className="shrink-0 text-sm text-muted-foreground">
                 {p.totalStock} in stock
               </p>
             </div>

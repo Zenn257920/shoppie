@@ -47,10 +47,10 @@ export default function AdminOrdersPage() {
           {[0, 1, 2].map((i) => (
             <li key={i} className="rounded-[20px] border border-ink/10 bg-white p-4">
               <div className="flex justify-between gap-2">
-                <Skeleton className="h-5 w-56" />
-                <Skeleton className="h-8 w-32 rounded-full" />
+                <Skeleton className="h-5 w-40 sm:w-56" />
+                <Skeleton className="h-8 w-24 rounded-full sm:w-32" />
               </div>
-              <Skeleton className="mt-2 h-4 w-72" />
+              <Skeleton className="mt-2 h-4 w-full max-w-72" />
               <Skeleton className="mt-3 h-4 w-2/3" />
             </li>
           ))}
@@ -75,7 +75,7 @@ export default function AdminOrdersPage() {
         value={order.status}
         disabled={updating === order.id}
         onChange={(e) => changeStatus(order.id, e.target.value)}
-        className="rounded-full border border-ink/15 bg-white px-3 py-2 text-sm font-bold text-ink outline-none focus-visible:border-ink disabled:opacity-50"
+        className="h-10 w-full rounded-full border border-ink/15 bg-white px-3 py-2 text-sm font-bold text-ink outline-none focus-visible:border-ink disabled:opacity-50"
         aria-label={`Status for order from ${order.customerName}`}
       >
         {ORDER_STATUSES.map((s) => (
@@ -169,7 +169,7 @@ export default function AdminOrdersPage() {
               </p>
               <OrderStatusBadge status={o.status} />
             </div>
-            <p className="mt-1 text-sm text-muted-foreground">
+            <p className="mt-1 break-words text-sm text-muted-foreground">
               {new Date(o.createdAt).toLocaleString()} · {o.paymentMethod} ·{" "}
               {o.deliveryAddress}
             </p>

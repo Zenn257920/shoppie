@@ -385,7 +385,10 @@ export function ProductFormFields({
         <div className="space-y-2">
           {variants.map((v, i) => (
             <Fragment key={v.id ?? `new-${i}`}>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-[1fr_1fr_1fr_1fr_auto]">
+              {/* Mobile: variant fields stack vertically, one full-width
+                  input per row, so nothing is squeezed at 360px. Desktop:
+                  one row of size / color / stock / price / Remove. */}
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1fr_1fr_1fr_auto]">
                 <Input
                   value={v.size}
                   onChange={(e) => updateVariant(i, { size: e.target.value })}
@@ -424,6 +427,7 @@ export function ProductFormFields({
                   type="button"
                   variant="ghost"
                   size="sm"
+                  className="w-full sm:w-auto"
                   disabled={variants.length <= 1}
                   onClick={() =>
                     setVariants((rows) => rows.filter((_, j) => j !== i))
@@ -444,7 +448,7 @@ export function ProductFormFields({
           type="button"
           variant="secondary"
           size="sm"
-          className="mt-2"
+          className="mt-2 w-full sm:w-auto"
           onClick={() => setVariants((rows) => [...rows, emptyRow()])}
         >
           Add variant
@@ -458,8 +462,12 @@ export function ProductFormFields({
         </p>
       )}
 
-      <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" disabled={submitting || uploading}>
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+        <Button
+          type="submit"
+          disabled={submitting || uploading}
+          className="w-full sm:w-auto"
+        >
           {submitting ? busyLabel : submitLabel}
         </Button>
         {onCancel && (
@@ -468,6 +476,7 @@ export function ProductFormFields({
             variant="secondary"
             disabled={submitting}
             onClick={onCancel}
+            className="w-full sm:w-auto"
           >
             {cancelLabel}
           </Button>

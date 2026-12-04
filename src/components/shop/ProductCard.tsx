@@ -41,11 +41,14 @@ export function ProductCard({ product, index = 0 }: { product: ProductWithVarian
         )}
       </div>
       <div className="pt-3">
+        {/* Mobile: the card is ~156px wide, so the name truncates with an
+            ellipsis and the price stays on the same line (no wrap, no
+            overflow). Desktop keeps the same one-line layout. */}
         <div className="flex items-start justify-between gap-2 text-sm text-ink">
-          <h3 className="font-display font-bold leading-tight">{product.name}</h3>
-          <span className="shrink-0 font-display font-extrabold">{soldOut ? "Sold out" : price}</span>
+          <h3 className="min-w-0 flex-1 truncate font-display font-bold leading-tight">{product.name}</h3>
+          <span className="shrink-0 whitespace-nowrap font-display font-extrabold">{soldOut ? "Sold out" : price}</span>
         </div>
-        <p className="mt-1 text-[13px] text-muted-foreground">
+        <p className="mt-1 truncate text-[13px] text-muted-foreground">
           {sizes} · {colors} {product.isSample && <Badge className="ml-1">နမူနာ</Badge>}
         </p>
       </div>

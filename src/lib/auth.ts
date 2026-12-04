@@ -12,7 +12,8 @@ export const auth = betterAuth({
   trustedOrigins: ["http://localhost:3000"],
   emailAndPassword: {
     enabled: true,
-    minPasswordLength: 6,
+    // Matches the register form's Zod rule (auth-schema.ts) — 8+ chars.
+    minPasswordLength: 8,
     // TODO(password-reset): no mail sender is configured yet, so the
     // reset flow cannot send mail. When Gmail SMTP is added (same
     // pattern as Smart Ride's src/lib/mail.ts), wire sendResetPassword

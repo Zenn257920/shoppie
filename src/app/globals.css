@@ -69,6 +69,13 @@ body {
   font-family: var(--font-sans);
 }
 
+/* No horizontal page scroll on phones — a stray fixed width must never
+   push the whole page sideways. */
+html,
+body {
+  overflow-x: clip;
+}
+
 h1,
 h2,
 h3 {

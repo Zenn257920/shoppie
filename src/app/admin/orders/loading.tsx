@@ -9,10 +9,10 @@ export default function AdminOrdersLoading() {
         {[0, 1, 2].map((i) => (
           <li key={i} className="rounded-[20px] border border-ink/10 bg-white p-4">
             <div className="flex justify-between gap-2">
-              <Skeleton className="h-5 w-56" />
-              <Skeleton className="h-8 w-32 rounded-full" />
+              <Skeleton className="h-5 w-40 sm:w-56" />
+              <Skeleton className="h-8 w-24 rounded-full sm:w-32" />
             </div>
-            <Skeleton className="mt-2 h-4 w-72" />
+            <Skeleton className="mt-2 h-4 w-full max-w-72" />
             <Skeleton className="mt-3 h-4 w-2/3" />
           </li>
         ))}

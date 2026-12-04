@@ -16,7 +16,7 @@ export default function CartLoading() {
               <div className="flex-1">
                 <Skeleton className="h-5 w-40" />
                 <Skeleton className="mt-2 h-4 w-28" />
-                <Skeleton className="mt-3 h-8 w-24 rounded-full" />
+                <Skeleton className="mt-3 h-10 w-24 rounded-full" />
               </div>
               <Skeleton className="h-5 w-16" />
             </li>

@@ -4,11 +4,9 @@ import { db } from "@/db";
 import { orderItems, orders, products, variants } from "@/db/schema";
 import {
   DELIVERY_FEE_KYATS,
-  PAYMENT_METHODS,
-  PAYMENT_PROOF_REQUIRED,
-  type PaymentMethod,
 } from "@/lib/constants";
 import { variantPrice } from "@/lib/utils";
+import { checkoutSchema } from "@/lib/checkout-schema";
 import { getCurrentUser } from "@/lib/auth";
 
 interface CheckoutItem {
@@ -43,33 +41,32 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
   }
 
-  const customerName = body.customerName?.trim();
-  const customerPhone = body.customerPhone?.trim();
-  const deliveryAddress = body.deliveryAddress?.trim();
-  const paymentMethod = body.paymentMethod as PaymentMethod | undefined;
+  // The customer details are validated by the shared Zod schema
+  // (src/lib/checkout-schema.ts) — the same schema the checkout form
+  // uses, so the two can never drift apart. Missing fields are passed
+  // as "" so the schema's own messages ("Name is required", …) come
+  // back instead of Zod's "expected string, received undefined".
+  // The cart items keep their manual checks below (stock lives there).
+  const parsed = checkoutSchema.safeParse({
+    name: body.customerName ?? "",
+    phone: body.customerPhone ?? "",
+    deliveryAddress: body.deliveryAddress ?? "",
+    paymentMethod: body.paymentMethod ?? "",
+    proofUrl: body.paymentProofUrl ?? null,
+  });
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message ?? "Invalid checkout details" },
+      { status: 400 },
+    );
+  }
+  const customerName = parsed.data.name;
+  const customerPhone = parsed.data.phone;
+  const deliveryAddress = parsed.data.deliveryAddress;
+  const paymentMethod = parsed.data.paymentMethod;
+  const paymentProofUrl = parsed.data.proofUrl ?? null;
   const items = body.items ?? [];
 
-  if (!customerName || !customerPhone || !deliveryAddress) {
-    return NextResponse.json(
-      { error: "Name, phone and delivery address are required" },
-      { status: 400 },
-    );
-  }
-  if (!paymentMethod || !PAYMENT_METHODS.includes(paymentMethod)) {
-    return NextResponse.json(
-      { error: "Invalid payment method" },
-      { status: 400 },
-    );
-  }
-  if (
-    PAYMENT_PROOF_REQUIRED.includes(paymentMethod) &&
-    !body.paymentProofUrl
-  ) {
-    return NextResponse.json(
-      { error: "Payment proof is required for KBZPay / WavePay" },
-      { status: 400 },
-    );
-  }
   if (!Array.isArray(items) || items.length === 0) {
     return NextResponse.json(
       { error: "Cart is empty" },
@@ -153,7 +150,7 @@ export async function POST(req: NextRequest) {
       deliveryAddress,
       status: "pending",
       paymentMethod,
-      paymentProofUrl: body.paymentProofUrl ?? null,
+      paymentProofUrl,
       totalAmount: total,
     })
     .returning();

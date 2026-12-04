@@ -89,7 +89,6 @@ export default function CartPage() {
                     type="button"
                     variant="secondary"
                     size="icon"
-                    className="size-8"
                     disabled={item.quantity <= 1}
                     aria-label="Decrease quantity"
                     onClick={() =>
@@ -110,7 +109,6 @@ export default function CartPage() {
                     type="button"
                     variant="secondary"
                     size="icon"
-                    className="size-8"
                     aria-label="Increase quantity"
                     onClick={() =>
                       dispatch(
@@ -125,7 +123,10 @@ export default function CartPage() {
                   </Button>
                 </div>
               </div>
-              <div className="ml-auto flex items-center gap-2 sm:flex-col sm:items-end">
+              {/* Mobile: the price + Remove row spans the full width under
+                  the thumbnail + name (no squeezed columns). Desktop: it
+                  is the right-hand column, price above Remove. */}
+              <div className="flex w-full items-center justify-between gap-2 sm:ml-auto sm:w-auto sm:flex-col sm:items-end sm:justify-center">
                 <p className="font-display font-extrabold">
                   {formatKs(item.price * item.quantity)}
                 </p>

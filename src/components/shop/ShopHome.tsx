@@ -40,7 +40,12 @@ export function ShopHome({ products }: { products: ProductWithVariants[] }) {
           placeholder="Search products…"
           className="flex-1"
         />
-        <div className="flex flex-wrap gap-2" aria-label="Category filter">
+        {/* Mobile: one horizontally scrolling row of pills (no wrap, no
+            page overflow, hidden scrollbar). Desktop: pills wrap. */}
+        <div
+          className="flex flex-nowrap gap-2 overflow-x-auto pb-1 [scrollbar-width:none] sm:flex-wrap sm:overflow-visible sm:pb-0 [&::-webkit-scrollbar]:hidden"
+          aria-label="Category filter"
+        >
           {["all", ...categories].map((c) => (
             <Button
               key={c}
@@ -49,6 +54,7 @@ export function ShopHome({ products }: { products: ProductWithVariants[] }) {
               variant={category === c ? "default" : "secondary"}
               onClick={() => setCategory(c)}
               aria-pressed={category === c}
+              className="shrink-0"
             >
               {c === "all" ? "All categories" : c}
             </Button>
@@ -60,7 +66,7 @@ export function ShopHome({ products }: { products: ProductWithVariants[] }) {
           No products match — try a different search.
         </p>
       ) : (
-        <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3">
           {filtered.map((p, index) => (
             <ProductCard key={p.id} product={p} index={index} />
           ))}
