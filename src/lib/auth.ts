@@ -35,7 +35,14 @@ export const auth = betterAuth({
       // NOTE: the key MUST stay `is_admin` (snake_case) — the drizzle
       // schema property is `is_admin` too, and the adapter looks the
       // field up by this name (see src/db/schema.ts).
-      is_admin: { type: "boolean", required: false },
+      // SECURITY (Phase 1, 2026-12-05): `input: false` — clients must
+      // NEVER be able to set this. Without it, anyone could sign up
+      // (or update their profile) with `is_admin: true` in the payload
+      // and become an admin. Admin is granted only by a direct DB
+      // change by the owner. The flag is still returned in the
+      // session/user object (output), so Header's admin link keeps
+      // working; it just can't be sent in.
+      is_admin: { type: "boolean", required: false, input: false },
     },
   },
   session: {
