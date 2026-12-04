@@ -1,12 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
-import { eq } from "drizzle-orm";
-import { db } from "@/db";
-import { orders } from "@/db/schema";
+import { changeOrderStatus, StockShortageError } from "@/lib/order-stock";
 import { ORDER_STATUSES, type OrderStatus } from "@/lib/constants";
 import { requireAdmin } from "@/lib/require-admin";
 
-/** PATCH /api/admin/orders/[id] — change an order's status (admin only). */
+/**
+ * PATCH /api/admin/orders/[id] — change an order's status (admin only).
+ * Stock follows the status (see src/lib/order-stock.ts): cancelling a
+ * pending / confirmed / delivering order gives the ordered quantities
+ * back to their variants; moving a cancelled order back re-takes them.
+ * The product caches are revalidated too — the shop and admin product
+ * lists show stock, so a restore must reach them at once.
+ */
 export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
@@ -26,16 +31,22 @@ export async function PATCH(
   if (!status || !ORDER_STATUSES.includes(status)) {
     return NextResponse.json({ error: "Invalid status" }, { status: 400 });
   }
-  const [updated] = await db
-    .update(orders)
-    .set({ status, updatedAt: new Date() })
-    .where(eq(orders.id, id))
-    .returning();
+  let updated;
+  try {
+    updated = await changeOrderStatus(id, status);
+  } catch (error) {
+    if (error instanceof StockShortageError) {
+      return NextResponse.json({ error: error.message }, { status: 409 });
+    }
+    throw error;
+  }
   if (!updated) {
     return NextResponse.json({ error: "Order not found" }, { status: 404 });
   }
   revalidateTag("admin-orders");
   revalidateTag("admin-dashboard");
+  revalidateTag("admin-products");
+  revalidateTag("shop-products");
   revalidateTag("my-orders");
   return NextResponse.json({ order: updated });
 }
