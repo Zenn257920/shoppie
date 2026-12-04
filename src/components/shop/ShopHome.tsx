@@ -30,7 +30,7 @@ export function ShopHome({ products }: { products: ProductWithVariants[] }) {
         <h2 className="font-display text-2xl font-extrabold tracking-[-0.02em]">
           New arrivals
         </h2>
-        <p className="text-sm text-muted-foreground">ပစ္စည်းအသစ်များ</p>
+        {/* <p className="text-sm text-muted-foreground">ပစ္စည်းအသစ်များ</p> */}
       </div>
       <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center">
         <Input

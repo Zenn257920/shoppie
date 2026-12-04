@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { orders } from "@/db/schema";
@@ -33,5 +34,8 @@ export async function PATCH(
   if (!updated) {
     return NextResponse.json({ error: "Order not found" }, { status: 404 });
   }
+  revalidateTag("admin-orders");
+  revalidateTag("admin-dashboard");
+  revalidateTag("my-orders");
   return NextResponse.json({ order: updated });
 }

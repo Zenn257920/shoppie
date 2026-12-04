@@ -8,6 +8,7 @@ import { DELIVERY_FEE_KYATS } from "@/lib/constants";
 import { formatKs } from "@/lib/utils";
 import { pastels } from "@/components/shop/ProductCard";
 import { Button } from "@/components/ui/button";
+import CartLoading from "./loading";
 import {
   clearCart,
   removeFromCart,
@@ -58,7 +59,8 @@ export default function CartPage() {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
 
-  if (!mounted || items.length === 0) {
+  if (!mounted) return <CartLoading />;
+  if (items.length === 0) {
     return <EmptyCart />;
   }
 

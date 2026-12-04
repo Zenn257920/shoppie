@@ -2,8 +2,7 @@ import type { Metadata } from "next";
 import { Baloo_2, Nunito, Noto_Sans_Myanmar } from "next/font/google";
 import "./globals.css";
 import { Providers } from "@/store/Providers";
-import { Header } from "@/components/shop/Header";
-import { Toast } from "@/components/shop/Toast";
+import { AuthGate } from "@/components/shop/AuthGate";
 import { SHOP_NAME } from "@/lib/constants";
 
 const baloo = Baloo_2({
@@ -38,12 +37,7 @@ export default function RootLayout({
         className={`${baloo.variable} ${nunito.variable} ${myanmar.variable} antialiased`}
       >
         <Providers>
-          <Header />
-          <main className="mx-auto max-w-5xl px-4 py-6">{children}</main>
-          <footer className="border-t border-ink/10 py-6 text-center text-sm text-muted-foreground">
-            {SHOP_NAME} — Cash on Delivery, KBZPay, WavePay
-          </footer>
-          <Toast />
+          <AuthGate>{children}</AuthGate>
         </Providers>
       </body>
     </html>

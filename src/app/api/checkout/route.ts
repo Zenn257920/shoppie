@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { eq, inArray } from "drizzle-orm";
+import { revalidateTag } from "next/cache";
+import { inArray, sql } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
 import { db } from "@/db";
 import { orderItems, orders, products, variants } from "@/db/schema";
-import {
-  DELIVERY_FEE_KYATS,
-} from "@/lib/constants";
+import { AVAILABLE_PAYMENT_METHODS, DELIVERY_FEE_KYATS } from "@/lib/constants";
 import { variantPrice } from "@/lib/utils";
 import { checkoutSchema } from "@/lib/checkout-schema";
 import { getCurrentUser } from "@/lib/auth";
@@ -19,12 +19,8 @@ interface CheckoutItem {
  * Signed-in accounts only (401 for guests). Validates stock, snapshots
  * prices, decrements stock, attaches the order to the account.
  *
- * NOTE: the Neon HTTP driver has no interactive transactions, so the
- * stock check + order insert + stock decrement run as sequential
- * statements. A simultaneous checkout of the last unit can oversell by
- * one — the same check-then-insert race Smart Ride documents on its
- * 4-member join cap. Acceptable for v1; a reservation step comes later
- * if overselling ever happens in practice.
+ * Neon HTTP batch runs the writes atomically. The database stock constraint
+ * rejects a simultaneous checkout that would make stock negative.
  */
 export async function POST(req: NextRequest) {
   let body: {
@@ -74,6 +70,9 @@ export async function POST(req: NextRequest) {
   const customerPhone = parsed.data.phone;
   const deliveryAddress = parsed.data.deliveryAddress;
   const paymentMethod = parsed.data.paymentMethod;
+  if (!AVAILABLE_PAYMENT_METHODS.includes(paymentMethod)) {
+    return NextResponse.json({ error: "This payment method is not available yet" }, { status: 400 });
+  }
   const paymentProofUrl = parsed.data.proofUrl ?? null;
   const items = body.items ?? [];
 
@@ -96,7 +95,16 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  const variantIds = items.map((i) => i.variantId);
+  const quantities = new Map<string, number>();
+  for (const item of items) {
+    const quantity = (quantities.get(item.variantId) ?? 0) + item.quantity;
+    if (!Number.isSafeInteger(quantity)) {
+      return NextResponse.json({ error: "Invalid cart quantity" }, { status: 400 });
+    }
+    quantities.set(item.variantId, quantity);
+  }
+  const combinedItems = [...quantities].map(([variantId, quantity]) => ({ variantId, quantity }));
+  const variantIds = combinedItems.map((i) => i.variantId);
   const [foundVariants, foundProducts] = await Promise.all([
     db.select().from(variants).where(inArray(variants.id, variantIds)),
     db.select().from(products),
@@ -112,7 +120,7 @@ export async function POST(req: NextRequest) {
     quantity: number;
     priceEach: number;
   }[] = [];
-  for (const item of items) {
+  for (const item of combinedItems) {
     const variant = foundVariants.find((v) => v.id === item.variantId);
     if (!variant) {
       return NextResponse.json(
@@ -148,39 +156,43 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  const [order] = await db
-    .insert(orders)
-    .values({
-      userId: sessionUser.id,
-      customerName,
-      customerPhone,
-      deliveryAddress,
-      status: "pending",
-      paymentMethod,
-      paymentProofUrl,
-      totalAmount: total,
-    })
-    .returning();
-
-  await db.insert(orderItems).values(
-    lines.map((l) => ({
-      orderId: order.id,
-      variantId: l.variantId,
-      productName: l.productName,
-      size: l.size,
-      color: l.color,
-      quantity: l.quantity,
-      priceEach: l.priceEach,
-    })),
-  );
-
-  for (const line of lines) {
-    const variant = foundVariants.find((v) => v.id === line.variantId)!;
-    await db
-      .update(variants)
-      .set({ stock: variant.stock - line.quantity })
-      .where(eq(variants.id, variant.id));
+  const orderId = randomUUID();
+  try {
+    const [created] = await db.batch([
+      db.insert(orders).values({
+        id: orderId,
+        userId: sessionUser.id,
+        customerName,
+        customerPhone,
+        deliveryAddress,
+        status: "pending",
+        paymentMethod,
+        paymentProofUrl,
+        totalAmount: total,
+      }).returning(),
+      ...lines.map((line) =>
+        db.update(variants)
+          .set({ stock: sql`${variants.stock} - ${line.quantity}` })
+          .where(sql`${variants.id} = ${line.variantId}`),
+      ),
+      db.insert(orderItems).values(lines.map((line) => ({
+        orderId,
+        variantId: line.variantId,
+        productName: line.productName,
+        size: line.size,
+        color: line.color,
+        quantity: line.quantity,
+        priceEach: line.priceEach,
+      }))),
+    ]);
+    revalidateTag("admin-orders");
+    revalidateTag("admin-dashboard");
+    revalidateTag("admin-products");
+    revalidateTag("shop-products");
+    revalidateTag("my-orders");
+    return NextResponse.json({ order: created[0] }, { status: 201 });
+  } catch (error) {
+    console.error("Checkout failed", error);
+    return NextResponse.json({ error: "Could not place order. Please refresh your cart and try again." }, { status: 409 });
   }
-
-  return NextResponse.json({ order }, { status: 201 });
 }

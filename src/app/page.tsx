@@ -1,12 +1,15 @@
-import { getProductsWithVariants } from "@/lib/products";
+import { getCachedProducts } from "@/lib/shop-cache";
 import { ShopHome } from "@/components/shop/ShopHome";
 import { Button } from "@/components/ui/button";
+import { getCurrentUser } from "@/lib/auth";
+import { redirect } from "next/navigation";
 
 // Live data on every request — no stale product list / stock.
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
-  const products = await getProductsWithVariants();
+  if (!(await getCurrentUser())) redirect("/login");
+  const products = await getCachedProducts();
   return (
     <div>
       <section className="mb-8 rounded-[20px] bg-lemon px-6 py-8 sm:px-10 sm:py-10">

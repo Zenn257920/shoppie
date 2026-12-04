@@ -1,10 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import {
-  ProductFormFields,
-  type ProductFormValues,
-} from "./ProductFormFields";
+import { ProductFormFields, type ProductFormValues } from "./ProductFormFields";
 
 /**
  * Admin add-product form — a thin wrapper around the shared
@@ -33,10 +30,10 @@ export function AddProductForm() {
       <h2 className="font-display text-xl font-extrabold tracking-[-0.02em]">
         Add a product
       </h2>
-      <p className="mt-1 text-sm text-muted-foreground">
+      {/* <p className="mt-1 text-sm text-muted-foreground">
         The photo should be a transparent PNG on a plain background (see
         DESIGN.md §9) — it shows on the pastel product card.
-      </p>
+      </p> */}
 
       <ProductFormFields
         initial={{}}

@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useSelector } from "react-redux";
 import { LogOut, ShoppingBag } from "lucide-react";
 import { signOut, useSession } from "@/lib/auth-client";
@@ -24,8 +24,14 @@ import { cn } from "@/lib/utils";
  * with its count badge.
  */
 export function Header() {
-  const cartCount = useSelector(selectCartCount);
+  const router = useRouter();
   const pathname = usePathname();
+  const handleSignOut = async () => {
+    await signOut();
+    router.replace("/login");
+    router.refresh();
+  };
+  const cartCount = useSelector(selectCartCount);
   const { data: session } = useSession();
   const isAdmin = (session?.user as { is_admin?: boolean } | undefined)
     ?.is_admin;
@@ -104,7 +110,7 @@ export function Header() {
               size="icon"
               className="sm:hidden"
               aria-label="Log out"
-              onClick={() => signOut()}
+              onClick={handleSignOut}
             >
               <LogOut />
             </Button>
@@ -113,7 +119,7 @@ export function Header() {
               variant="ghost"
               size="sm"
               className="hidden sm:inline-flex"
-              onClick={() => signOut()}
+              onClick={handleSignOut}
             >
               Log out
             </Button>

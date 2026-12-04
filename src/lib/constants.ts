@@ -22,6 +22,10 @@ export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
 export const PAYMENT_METHODS = ["cod", "kbzpay", "wavepay"] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
+export const AVAILABLE_PAYMENT_METHODS: readonly PaymentMethod[] = PAYMENT_METHODS;
+export const WALLET_PAYMENT_RECIPIENT = "Kaung Htet Zan Thar";
+export const WALLET_PAYMENT_PHONE = "09666500045";
+
 export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   cod: "Cash on Delivery",
   kbzpay: "KBZPay",

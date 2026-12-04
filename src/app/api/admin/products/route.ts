@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
+import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { products, variants } from "@/db/schema";
-import { getProductsWithVariants } from "@/lib/products";
+import { getAdminProducts } from "@/lib/admin-cache";
 import { productFormSchema } from "@/lib/product-schema";
 import { requireAdmin } from "@/lib/require-admin";
 import { withVariantStats } from "@/lib/utils";
@@ -13,18 +14,15 @@ export async function GET() {
   if (!admin) {
     return NextResponse.json({ error: "Admin only" }, { status: 403 });
   }
-  const products = await getProductsWithVariants();
+  const products = await getAdminProducts();
   return NextResponse.json(products);
 }
 
 /**
  * POST /api/admin/products — create a product with its variants (admin only).
  * The body is validated with the shared productFormSchema (same schema the
- * admin form uses). NOTE: the Neon HTTP driver has no interactive
- * transactions, so the product insert + variant inserts run as sequential
- * statements (same caveat as the checkout route). A failure halfway leaves
- * the product without some variants — acceptable for v1 admin use; the
- * admin can see the partial product in the list and re-add it.
+ * admin form uses). Product and variants are inserted in one atomic
+ * Neon HTTP batch.
  */
 export async function POST(req: Request) {
   const admin = await requireAdmin();
@@ -64,8 +62,6 @@ export async function POST(req: Request) {
     isSample: false,
     createdAt: now,
   };
-  await db.insert(products).values(productRow);
-
   const variantRows = cleanVariants.map((v) => ({
     id: randomUUID(),
     productId,
@@ -75,7 +71,13 @@ export async function POST(req: Request) {
     priceOverride: v.priceOverride ?? null,
     createdAt: now,
   }));
-  await db.insert(variants).values(variantRows);
+  await db.batch([
+    db.insert(products).values(productRow),
+    db.insert(variants).values(variantRows),
+  ]);
+  revalidateTag("admin-products");
+  revalidateTag("admin-dashboard");
+  revalidateTag("shop-products");
 
   return NextResponse.json(withVariantStats(productRow, variantRows), {
     status: 201,

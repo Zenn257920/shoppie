@@ -45,8 +45,10 @@ export function ProductCard({ product, index = 0 }: { product: ProductWithVarian
             ellipsis and the price stays on the same line (no wrap, no
             overflow). Desktop keeps the same one-line layout. */}
         <div className="flex items-start justify-between gap-2 text-sm text-ink">
-          <h3 className="min-w-0 flex-1 truncate font-display font-bold leading-tight">{product.name}</h3>
-          <span className="shrink-0 whitespace-nowrap font-display font-extrabold">{soldOut ? "Sold out" : price}</span>
+          <h3 title={product.name} className="min-w-0 flex-1 truncate font-display font-bold leading-tight">{product.name}</h3>
+          <span className="max-w-[60%] shrink-0 truncate whitespace-nowrap font-display font-extrabold" aria-label={soldOut ? "Sold out" : price} title={soldOut ? "Sold out" : price}>
+            {soldOut ? "Sold out" : product.minPrice === product.maxPrice ? price : <><span className="sm:hidden">From {formatKs(product.minPrice)}</span><span className="hidden sm:inline">{price}</span></>}
+          </span>
         </div>
         {/* Sizes/colours truncate with an ellipsis; the နမူနာ badge is
             a separate flex item with a gap, so it never touches the

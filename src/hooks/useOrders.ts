@@ -16,7 +16,7 @@ async function fetchMyOrders(): Promise<OrderWithItems[]> {
 
 /** All orders, newest first (admin only — the API enforces it). */
 export function useAdminOrders() {
-  return useQuery({ queryKey: ["admin-orders"], queryFn: fetchAdminOrders });
+  return useQuery({ queryKey: ["admin-orders"], queryFn: fetchAdminOrders, staleTime: 3 * 60 * 1000 });
 }
 
 /** The signed-in customer's own orders, newest first. Only enabled
@@ -25,8 +25,9 @@ export function useAdminOrders() {
 export function useMyOrders() {
   const { data: session, isPending } = useSession();
   return useQuery({
-    queryKey: ["my-orders"],
+    queryKey: ["my-orders", session?.user?.id],
     queryFn: fetchMyOrders,
     enabled: !isPending && !!session?.user,
+    staleTime: 3 * 60 * 1000,
   });
 }

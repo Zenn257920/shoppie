@@ -72,8 +72,9 @@ export default function RegisterPage() {
       <h1 className="mb-4 font-display text-2xl font-extrabold tracking-[-0.02em]">Register</h1>
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <div>
-          <label className="mb-1 block text-sm font-medium">Name</label>
+          <label htmlFor="register-name" className="mb-1 block text-sm font-medium">Name</label>
           <Input
+            id="register-name"
             value={name}
             onChange={(e) => {
               setName(e.target.value);
@@ -87,8 +88,9 @@ export default function RegisterPage() {
           )}
         </div>
         <div>
-          <label className="mb-1 block text-sm font-medium">Email</label>
+          <label htmlFor="register-email" className="mb-1 block text-sm font-medium">Email</label>
           <Input
+            id="register-email"
             type="email"
             value={email}
             onChange={(e) => {
@@ -103,10 +105,11 @@ export default function RegisterPage() {
           )}
         </div>
         <div>
-          <label className="mb-1 block text-sm font-medium">
+          <label htmlFor="register-phone" className="mb-1 block text-sm font-medium">
             Phone (optional)
           </label>
           <Input
+            id="register-phone"
             value={phone}
             onChange={(e) => {
               setPhone(e.target.value);
@@ -122,8 +125,9 @@ export default function RegisterPage() {
           )}
         </div>
         <div>
-          <label className="mb-1 block text-sm font-medium">Password</label>
+          <label htmlFor="register-password" className="mb-1 block text-sm font-medium">Password</label>
           <Input
+            id="register-password"
             type="password"
             value={password}
             onChange={(e) => {

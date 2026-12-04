@@ -68,8 +68,9 @@ export default function LoginPage() {
       <h1 className="mb-4 font-display text-2xl font-extrabold tracking-[-0.02em]">Log in</h1>
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <div>
-          <label className="mb-1 block text-sm font-medium">Email</label>
+          <label htmlFor="login-email" className="mb-1 block text-sm font-medium">Email</label>
           <Input
+            id="login-email"
             type="email"
             value={email}
             onChange={(e) => {
@@ -84,8 +85,9 @@ export default function LoginPage() {
           )}
         </div>
         <div>
-          <label className="mb-1 block text-sm font-medium">Password</label>
+          <label htmlFor="login-password" className="mb-1 block text-sm font-medium">Password</label>
           <Input
+            id="login-password"
             type="password"
             value={password}
             onChange={(e) => {

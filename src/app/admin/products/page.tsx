@@ -1,4 +1,4 @@
-import { getProductsWithVariants } from "@/lib/products";
+import { getAdminProducts } from "@/lib/admin-cache";
 import { AddProductForm } from "@/components/admin/AddProductForm";
 import { AdminProductList } from "@/components/admin/AdminProductList";
 
@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
  * list with an inline edit form and two-click delete per product.
  */
 export default async function AdminProductsPage() {
-  const products = await getProductsWithVariants();
+  const products = await getAdminProducts();
   return (
     <div>
       <h1 className="mb-4 font-display text-2xl font-extrabold tracking-[-0.02em]">Products</h1>

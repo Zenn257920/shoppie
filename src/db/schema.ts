@@ -1,11 +1,13 @@
 import {
   boolean,
+  check,
   integer,
   pgTable,
   text,
   timestamp,
   uuid,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 
 // ---------------------------------------------------------------------------
 // Better Auth tables (standard better-auth + drizzle-adapter shape).
@@ -105,7 +107,7 @@ export const variants = pgTable("variants", {
   // Null = use the product's base_price.
   priceOverride: integer("price_override"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
-});
+}, (table) => [check("variants_stock_nonnegative", sql`${table.stock} >= 0`)]);
 
 export const orders = pgTable("orders", {
   id: uuid("id").primaryKey().defaultRandom(),

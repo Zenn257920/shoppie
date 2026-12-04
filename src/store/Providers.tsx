@@ -8,6 +8,16 @@ import { addToCart, type CartItem } from "./cartSlice";
 
 const CART_STORAGE_KEY = "shoppie:cart:v1";
 
+function isCartItem(value: unknown): value is CartItem {
+  if (!value || typeof value !== "object") return false;
+  const item = value as Record<string, unknown>;
+  return ["variantId", "productId", "productName", "size", "color"].every(
+    (key) => typeof item[key] === "string" && item[key] !== "",
+  ) && (item.imageUrl === null || typeof item.imageUrl === "string")
+    && typeof item.price === "number" && Number.isSafeInteger(item.price) && item.price >= 0
+    && typeof item.quantity === "number" && Number.isSafeInteger(item.quantity) && item.quantity > 0;
+}
+
 /**
  * Client providers: Redux (cart + toast) and TanStack Query (server data).
  * The cart is persisted to localStorage so it survives a reload — the
@@ -21,10 +31,12 @@ export function Providers({ children }: { children: React.ReactNode }) {
     try {
       const raw = localStorage.getItem(CART_STORAGE_KEY);
       if (raw) {
-        const items = JSON.parse(raw) as CartItem[];
+        const items: unknown = JSON.parse(raw);
         if (Array.isArray(items) && items.length > 0) {
           // Hydrate through the store directly: one addToCart per item.
-          for (const item of items) store.dispatch(addToCart(item));
+          for (const item of items) {
+            if (isCartItem(item)) store.dispatch(addToCart(item));
+          }
         }
       }
     } catch {

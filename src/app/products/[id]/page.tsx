@@ -1,5 +1,6 @@
-import { notFound } from "next/navigation";
-import { getProductById } from "@/lib/products";
+import { notFound, redirect } from "next/navigation";
+import { getCurrentUser } from "@/lib/auth";
+import { getCachedProduct } from "@/lib/shop-cache";
 import { formatKs } from "@/lib/utils";
 import { VariantPicker } from "@/components/shop/VariantPicker";
 import { productPastel } from "@/components/shop/ProductCard";
@@ -12,8 +13,9 @@ export default async function ProductPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  if (!(await getCurrentUser())) redirect("/login");
   const { id } = await params;
-  const product = await getProductById(id);
+  const product = await getCachedProduct(id);
   if (!product) notFound();
 
   const price =

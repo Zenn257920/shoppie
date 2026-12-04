@@ -1,9 +1,6 @@
 import { NextResponse } from "next/server";
-import { desc, eq } from "drizzle-orm";
-import { db } from "@/db";
-import { orderItems, orders } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth";
-import type { OrderWithItems } from "@/lib/types";
+import { getCachedMyOrders } from "@/lib/shop-cache";
 
 /** GET /api/orders/mine — the signed-in customer's own orders, newest
  * first. Guests get 401: order history is account-only (the old guest
@@ -16,18 +13,5 @@ export async function GET() {
       { status: 401 },
     );
   }
-  const rows = await db
-    .select()
-    .from(orders)
-    .where(eq(orders.userId, user.id))
-    .orderBy(desc(orders.createdAt));
-  const result: OrderWithItems[] = [];
-  for (const order of rows) {
-    const items = await db
-      .select()
-      .from(orderItems)
-      .where(eq(orderItems.orderId, order.id));
-    result.push({ ...order, items });
-  }
-  return NextResponse.json(result);
+  return NextResponse.json(await getCachedMyOrders(user.id));
 }

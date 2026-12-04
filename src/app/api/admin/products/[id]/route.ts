@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
@@ -16,8 +17,7 @@ import { requireAdmin } from "@/lib/require-admin";
  * rows without an id are inserted, and existing variants omitted from the
  * list are deleted — but only when no order_items reference them.
  *
- * NOTE: the Neon HTTP driver has no interactive transactions, so the
- * updates run as sequential statements (same caveat as POST / checkout).
+ * Changes run in one atomic Neon HTTP batch.
  */
 export async function PATCH(
   req: Request,
@@ -122,7 +122,7 @@ export async function PATCH(
     }
   }
 
-  // Apply the updates, sequentially (no transaction on the HTTP driver).
+  // Collect the updates before running them in one atomic batch.
   const set: {
     name?: string;
     description?: string;
@@ -135,14 +135,15 @@ export async function PATCH(
   if (basePrice !== undefined) set.basePrice = basePrice;
   if (category !== undefined) set.category = category;
   if (imageUrl !== undefined) set.imageUrl = imageUrl;
+  const changes = [];
   if (Object.keys(set).length > 0) {
-    await db.update(products).set(set).where(eq(products.id, id));
+    changes.push(db.update(products).set(set).where(eq(products.id, id)));
   }
   if (cleanVariants !== undefined) {
     const now = new Date();
     for (const v of cleanVariants) {
       if (v.id) {
-        await db
+        changes.push(db
           .update(variants)
           .set({
             size: v.size,
@@ -150,9 +151,9 @@ export async function PATCH(
             stock: v.stock,
             priceOverride: v.priceOverride,
           })
-          .where(eq(variants.id, v.id));
+          .where(eq(variants.id, v.id)));
       } else {
-        await db.insert(variants).values({
+        changes.push(db.insert(variants).values({
           id: randomUUID(),
           productId: id,
           size: v.size,
@@ -160,12 +161,17 @@ export async function PATCH(
           stock: v.stock,
           priceOverride: v.priceOverride,
           createdAt: now,
-        });
+        }));
       }
     }
     for (const variantId of variantIdsToDelete) {
-      await db.delete(variants).where(eq(variants.id, variantId));
+      changes.push(db.delete(variants).where(eq(variants.id, variantId)));
     }
+  }
+  if (changes.length > 0) {
+    await db.batch([changes[0], ...changes.slice(1)]);
+    revalidateTag("admin-products");
+    revalidateTag("shop-products");
   }
 
   const updated = await getProductById(id);
@@ -208,5 +214,8 @@ export async function DELETE(
   }
 
   await db.delete(products).where(eq(products.id, id));
+  revalidateTag("admin-products");
+  revalidateTag("admin-dashboard");
+  revalidateTag("shop-products");
   return NextResponse.json({ deleted: true });
 }

@@ -23,8 +23,7 @@ if (!process.env.DATABASE_URL) {
   throw new Error("DATABASE_URL is not set (expected in .env.local)");
 }
 
-// Neon HTTP driver: no multi-statement interactive transactions — do not
-// depend on db.transaction() anywhere in this codebase.
+// Neon HTTP supports atomic db.batch(), but not interactive transactions.
 const sql = neon(process.env.DATABASE_URL);
 
 export const db = drizzle(sql, { schema });

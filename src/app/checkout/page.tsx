@@ -4,12 +4,16 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useDispatch, useSelector } from "react-redux";
+import { useQueryClient } from "@tanstack/react-query";
 import { useSession } from "@/lib/auth-client";
 import {
   DELIVERY_FEE_KYATS,
+  AVAILABLE_PAYMENT_METHODS,
   PAYMENT_METHODS,
   PAYMENT_METHOD_LABELS,
   PAYMENT_PROOF_REQUIRED,
+  WALLET_PAYMENT_PHONE,
+  WALLET_PAYMENT_RECIPIENT,
   type PaymentMethod,
 } from "@/lib/constants";
 import { formatKs } from "@/lib/utils";
@@ -17,6 +21,7 @@ import { checkoutSchema } from "@/lib/checkout-schema";
 import { showErrorToast, showToast } from "@/store/uiSlice";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   clearCart,
   selectCartItems,
@@ -36,6 +41,15 @@ function EmptyCart() {
   );
 }
 
+function CheckoutLoading() {
+  return <div aria-label="Loading checkout" className="space-y-4">
+    <Skeleton className="h-8 w-40" />
+    {[0, 1, 2].map((i) => <Skeleton key={i} className="h-11 w-full rounded-full" />)}
+    <Skeleton className="h-24 w-full rounded-[20px]" />
+    <Skeleton className="h-12 w-full rounded-full" />
+  </div>;
+}
+
 /**
  * Checkout: name + phone + delivery address + payment method.
  * Signed-in accounts only — guests are sent to /login (the API 401s
@@ -45,6 +59,7 @@ function EmptyCart() {
 export default function CheckoutPage() {
   const router = useRouter();
   const dispatch = useDispatch();
+  const queryClient = useQueryClient();
   const items = useSelector(selectCartItems);
   const subtotal = useSelector(selectCartTotal);
   const { data: session, isPending: sessionPending } = useSession();
@@ -159,6 +174,7 @@ export default function CheckoutPage() {
       const json = await res.json();
       if (!res.ok) throw new Error(json.error ?? "Checkout failed");
       dispatch(clearCart());
+      await queryClient.invalidateQueries({ queryKey: ["my-orders", session?.user?.id] });
       dispatch(showToast("Order placed!"));
       setPlacedOrderId(json.order.id as string);
     } catch (err) {
@@ -173,14 +189,12 @@ export default function CheckoutPage() {
   }
 
   // First paint must match the server's empty state (see mounted above).
-  if (!mounted) return <EmptyCart />;
+  if (!mounted) return <CheckoutLoading />;
   // While the session loads, or for a guest on the way to /login, show
   // a neutral loading state — never the form.
   if (sessionPending || !session?.user) {
     return (
-      <div className="py-12 text-center">
-        <p className="text-muted-foreground">Loading…</p>
-      </div>
+      <CheckoutLoading />
     );
   }
 
@@ -216,8 +230,9 @@ export default function CheckoutPage() {
       <h1 className="mb-4 font-display text-2xl font-extrabold tracking-[-0.02em]">Checkout</h1>
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <div>
-          <label className="mb-1 block text-sm font-medium">Name</label>
+          <label htmlFor="checkout-name" className="mb-1 block text-sm font-medium">Name</label>
           <Input
+            id="checkout-name"
             value={name}
             onChange={(e) => {
               setName(e.target.value);
@@ -231,8 +246,9 @@ export default function CheckoutPage() {
           )}
         </div>
         <div>
-          <label className="mb-1 block text-sm font-medium">Phone</label>
+          <label htmlFor="checkout-phone" className="mb-1 block text-sm font-medium">Phone</label>
           <Input
+            id="checkout-phone"
             value={phone}
             onChange={(e) => {
               setPhone(e.target.value);
@@ -248,10 +264,11 @@ export default function CheckoutPage() {
           )}
         </div>
         <div>
-          <label className="mb-1 block text-sm font-medium">
+          <label htmlFor="checkout-address" className="mb-1 block text-sm font-medium">
             Delivery address
           </label>
           <textarea
+            id="checkout-address"
             value={address}
             onChange={(e) => {
               setAddress(e.target.value);
@@ -273,7 +290,9 @@ export default function CheckoutPage() {
             {PAYMENT_METHODS.map((m) => (
               <label
                 key={m}
-                className={`flex min-h-10 cursor-pointer items-center gap-2 rounded-full border px-4 py-2 text-sm transition-colors ${
+                className={`flex min-h-10 items-center gap-2 rounded-full border px-4 py-2 text-sm transition-colors ${
+                  !AVAILABLE_PAYMENT_METHODS.includes(m) ? "cursor-not-allowed opacity-50" : "cursor-pointer"
+                } ${
                   paymentMethod === m
                     ? "border-ink bg-ink font-bold text-cream"
                     : "border-ink/15 bg-white hover:border-ink"
@@ -283,20 +302,28 @@ export default function CheckoutPage() {
                   type="radio"
                   name="paymentMethod"
                   checked={paymentMethod === m}
+                  disabled={!AVAILABLE_PAYMENT_METHODS.includes(m)}
                   onChange={() => setPaymentMethod(m)}
                   className="sr-only"
                 />
-                {PAYMENT_METHOD_LABELS[m]}
+                {PAYMENT_METHOD_LABELS[m]}{!AVAILABLE_PAYMENT_METHODS.includes(m) && " (coming soon)"}
               </label>
             ))}
           </div>
         </div>
         {needsProof && (
           <div>
-            <label className="mb-1 block text-sm font-medium">
+            <div className="mb-4 rounded-[20px] border border-ink/10 bg-white p-4 text-sm">
+              <p className="font-bold">Transfer {formatKs(total)} by {PAYMENT_METHOD_LABELS[paymentMethod]}</p>
+              <p className="mt-2">Recipient: {WALLET_PAYMENT_RECIPIENT}</p>
+              <p>Phone: <a className="font-bold underline" href={`tel:${WALLET_PAYMENT_PHONE}`}>{WALLET_PAYMENT_PHONE}</a></p>
+              <p className="mt-2 text-muted-foreground">After transferring, upload your payment screenshot below.</p>
+            </div>
+            <label htmlFor="checkout-proof" className="mb-1 block text-sm font-medium">
               Payment proof (screenshot)
             </label>
             <input
+              id="checkout-proof"
               type="file"
               accept="image/jpeg,image/png,image/webp"
               onChange={(e) => {

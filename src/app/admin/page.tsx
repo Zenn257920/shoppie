@@ -1,8 +1,6 @@
 import Link from "next/link";
-import { count, desc, eq, ne, sql } from "drizzle-orm";
 import { Banknote, Clock, Package, ShoppingBag } from "lucide-react";
-import { db } from "@/db";
-import { orders, products } from "@/db/schema";
+import { getAdminDashboardData } from "@/lib/admin-cache";
 import { formatKs } from "@/lib/utils";
 import { OrderStatusBadge } from "@/components/ui/order-status-badge";
 
@@ -10,53 +8,30 @@ export const dynamic = "force-dynamic";
 
 /** Admin dashboard: stats + the latest orders at a glance. */
 export default async function AdminDashboard() {
-  const [productRows, orderRows, pendingRows, revenueRows, recentOrders] =
-    await Promise.all([
-      db.select({ value: count() }).from(products),
-      db.select({ value: count() }).from(orders),
-      db
-        .select({ value: count() })
-        .from(orders)
-        .where(eq(orders.status, "pending")),
-      db
-        .select({ value: sql<number>`coalesce(sum(${orders.totalAmount}), 0)` })
-        .from(orders)
-        .where(ne(orders.status, "cancelled")),
-      db
-        .select({
-          id: orders.id,
-          customerName: orders.customerName,
-          totalAmount: orders.totalAmount,
-          status: orders.status,
-          createdAt: orders.createdAt,
-        })
-        .from(orders)
-        .orderBy(desc(orders.createdAt))
-        .limit(5),
-    ]);
+  const { productCount, orderCount, pendingCount, revenue, recentOrders } = await getAdminDashboardData();
 
   const stats = [
     {
       label: "Products",
-      value: String(productRows[0]?.value ?? 0),
+      value: String(productCount),
       icon: Package,
       iconBg: "bg-blueberry",
     },
     {
       label: "Orders",
-      value: String(orderRows[0]?.value ?? 0),
+      value: String(orderCount),
       icon: ShoppingBag,
       iconBg: "bg-lemon",
     },
     {
       label: "Pending orders",
-      value: String(pendingRows[0]?.value ?? 0),
+      value: String(pendingCount),
       icon: Clock,
       iconBg: "bg-apricot",
     },
     {
       label: "Revenue (excl. cancelled)",
-      value: formatKs(Number(revenueRows[0]?.value ?? 0)),
+      value: formatKs(revenue),
       icon: Banknote,
       iconBg: "bg-pistachio",
     },
