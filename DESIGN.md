@@ -446,3 +446,38 @@ Nunito).
 - There is deliberately NO "Forgot Password?" link: shoppie has no
   /forgot-password route and password-reset mail is not configured (see
   AGENTS.md TODOs) — that is a separate feature, not part of this card.
+
+## 16. TanStack Table (added 2026-12-04)
+
+All data screens use **@tanstack/react-table v8** (`@tanstack/react-table`
+^8.21.3) through one shared primitive,
+`src/components/ui/data-table.tsx` — never four separate table
+implementations. It is the second approved dependency exception (§15 is
+the first): §8's no-new-dependency rule still applies to everything else.
+
+- **Where:** Admin Orders, Admin Products, My orders, Admin Dashboard
+  recent orders (glance list — table only, no toolbar or pagination).
+- **Toolbar:** pill search input + Columns show/hide menu on every
+  table; Admin Orders adds status filter chips (All + 5 statuses).
+  Active chip = black pill, per §13.
+- **Sorting:** click a column header — an arrow shows the direction.
+  Orders sort by Date and Total; Products by Product, Stock and Price;
+  My orders by Date and Total.
+- **Filtering:** global search matches order id / customer / product
+  names (never the raw row text); status chips filter exactly.
+- **Pagination:** 10 rows per page, size choices 5 / 10 / 20, "Showing
+  X–Y of Z" + Prev / Next. Filtering or searching resets to page 1.
+- **Row expansion:** a chevron column opens the detail row — order
+  items + delivery address + payment proof on Orders; per-variant
+  size / colour / price / stock on Products. The admin edit form is a
+  separate full-width row under the product row, not an expansion.
+- **Mobile (<md):** the SAME filtered / sorted / paginated rows render
+  as labeled cards — search, filter and sort apply on mobile too.
+  Never squeezed columns.
+- **Styling:** the desktop table is the shop's white rounded card
+  (`rounded-[20px]`, `border-ink/10`); status pills use the §13
+  colours; totals are right-aligned and `font-display`.
+- The admin status Select in Orders still calls the same PATCH +
+  refetch + toast as before — the table is presentation only, it
+  never owns the status-change logic (stock follows the status via
+  `src/lib/order-stock.ts`).

@@ -1,24 +1,52 @@
 "use client";
 
-import { Fragment, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useDispatch } from "react-redux";
+import {
+  type ColumnDef,
+  type FilterFn,
+  type Row,
+} from "@tanstack/react-table";
 import { formatKs, variantPrice, type ProductWithVariants } from "@/lib/utils";
 import { productPastel } from "@/components/shop/ProductCard";
 import { showErrorToast, showToast } from "@/store/uiSlice";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import {
+  DataTable,
+  sortableHeader,
+} from "@/components/ui/data-table";
 import { EditProductForm } from "./EditProductForm";
+
+/** Global search: product name, category, variant size / colour. */
+const productFilterFn: FilterFn<ProductWithVariants> = (
+  row,
+  _columnId,
+  query,
+) => {
+  const p = row.original;
+  const haystack = [
+    p.name,
+    p.category,
+    ...p.variants.flatMap((v) => [v.size, v.color]),
+  ]
+    .join(" ")
+    .toLowerCase();
+  return haystack.includes(String(query).toLowerCase());
+};
 
 /**
  * Admin product list (client part): the stock list plus an Edit affordance
  * and a Delete button per product. Edit expands the shared edit form
  * inline under the row; Delete needs two clicks (Delete → "Confirm
  * delete?") so a slip can't wipe a product — no Dialog component is
- * installed and no new dependency is allowed.
+ * installed.
  *
- * Layout (DESIGN.md §13): a proper table on desktop, card rows on
- * mobile. Both share the same state and handlers.
+ * TanStack Table (DESIGN.md §16): sortable Product / Stock / Price,
+ * global search, pagination, row expansion for the per-variant lines.
+ * Mobile cards are the same table rows — search and sort apply on
+ * mobile too.
  */
 export function AdminProductList({
   products,
@@ -32,43 +60,46 @@ export function AdminProductList({
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
-  function toggleEdit(productId: string) {
+  const toggleEdit = useCallback((productId: string) => {
     setConfirmDeleteId(null);
     setDeleteError(null);
     setEditingId((current) => (current === productId ? null : productId));
-  }
+  }, []);
 
-  async function handleDelete(product: ProductWithVariants) {
-    if (confirmDeleteId !== product.id) {
-      setDeleteError(null);
-      setConfirmDeleteId(product.id);
-      return;
-    }
-    setDeletingId(product.id);
-    setDeleteError(null);
-    try {
-      const res = await fetch(`/api/admin/products/${product.id}`, {
-        method: "DELETE",
-      });
-      const data = (await res.json()) as { error?: string };
-      if (!res.ok) {
-        throw new Error(data.error ?? "Could not delete the product");
+  const handleDelete = useCallback(
+    async (product: ProductWithVariants) => {
+      if (confirmDeleteId !== product.id) {
+        setDeleteError(null);
+        setConfirmDeleteId(product.id);
+        return;
       }
-      setConfirmDeleteId(null);
-      dispatch(showToast(`Deleted "${product.name}"`));
-      router.refresh();
-    } catch (e) {
-      const message =
-        e instanceof Error ? e.message : "Could not delete the product";
-      setDeleteError(message);
-      dispatch(showErrorToast(message));
-    } finally {
-      setDeletingId(null);
-    }
-  }
+      setDeletingId(product.id);
+      setDeleteError(null);
+      try {
+        const res = await fetch(`/api/admin/products/${product.id}`, {
+          method: "DELETE",
+        });
+        const data = (await res.json()) as { error?: string };
+        if (!res.ok) {
+          throw new Error(data.error ?? "Could not delete the product");
+        }
+        setConfirmDeleteId(null);
+        dispatch(showToast(`Deleted "${product.name}"`));
+        router.refresh();
+      } catch (e) {
+        const message =
+          e instanceof Error ? e.message : "Could not delete the product";
+        setDeleteError(message);
+        dispatch(showErrorToast(message));
+      } finally {
+        setDeletingId(null);
+      }
+    },
+    [confirmDeleteId, dispatch, router],
+  );
 
-  function editForm(product: ProductWithVariants) {
-    return (
+  const editForm = useCallback(
+    (product: ProductWithVariants) => (
       <div>
         <h3 className="font-display text-lg font-extrabold tracking-[-0.02em]">
           Edit {product.name}
@@ -79,11 +110,12 @@ export function AdminProductList({
           onClose={() => setEditingId(null)}
         />
       </div>
-    );
-  }
+    ),
+    [],
+  );
 
-  function actionButtons(product: ProductWithVariants) {
-    return (
+  const actionButtons = useCallback(
+    (product: ProductWithVariants) => (
       <>
         <Button
           type="button"
@@ -108,138 +140,169 @@ export function AdminProductList({
               : "Delete"}
         </Button>
       </>
-    );
-  }
+    ),
+    [confirmDeleteId, deletingId, editingId, handleDelete, toggleEdit],
+  );
 
-  function priceRange(product: ProductWithVariants) {
+  const priceRange = useCallback((product: ProductWithVariants) => {
     return product.minPrice === product.maxPrice
       ? formatKs(product.minPrice)
       : `${formatKs(product.minPrice)} – ${formatKs(product.maxPrice)}`;
-  }
+  }, []);
 
-  return (
-    <div>
-      {/* Desktop table */}
-      <div className="hidden overflow-x-auto rounded-[20px] border border-ink/10 bg-white md:block">
-        <table className="w-full text-left text-sm">
-          <thead>
-            <tr className="border-b border-ink/10 text-muted-foreground">
-              <th className="px-4 py-3 font-bold">Product</th>
-              <th className="px-4 py-3 font-bold">Variants</th>
-              <th className="px-4 py-3 font-bold">Stock</th>
-              <th className="px-4 py-3 font-bold">Price</th>
-              <th className="px-4 py-3 font-bold">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {products.map((p, index) => (
-              <Fragment key={p.id}>
-                <tr className="border-b border-ink/10 align-top">
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-3">
-                      <div
-                        className={`flex h-12 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg font-display text-lg font-extrabold text-ink/40 ${productPastel(p.category, index)}`}
-                      >
-                        {p.imageUrl ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            src={p.imageUrl}
-                            alt={p.name}
-                            className="h-full w-full object-contain p-1"
-                          />
-                        ) : (
-                          p.name.charAt(0)
-                        )}
-                      </div>
-                      <div>
-                        <p className="font-bold">{p.name}</p>
-                        <p className="text-muted-foreground">{p.category}</p>
-                        {p.isSample && <Badge className="mt-1">နမူနာ</Badge>}
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-4 py-3">
-                    <ul className="space-y-0.5 text-muted-foreground">
-                      {p.variants.map((v) => (
-                        <li key={v.id}>
-                          {v.size} · {v.color} — {formatKs(variantPrice(p, v))} · stock{" "}
-                          {v.stock}
-                        </li>
-                      ))}
-                    </ul>
-                  </td>
-                  <td className="px-4 py-3 font-bold">{p.totalStock}</td>
-                  <td className="px-4 py-3 font-bold">{priceRange(p)}</td>
-                  <td className="px-4 py-3">
-                    <div className="flex flex-wrap gap-2">
-                      {actionButtons(p)}
-                    </div>
-                    {deleteError && confirmDeleteId === p.id && (
-                      <p className="mt-2 text-xs font-bold text-destructive">
-                        {deleteError}
-                      </p>
-                    )}
-                  </td>
-                </tr>
-                {editingId === p.id && (
-                  <tr className="border-b border-ink/10 bg-cream/60">
-                    <td colSpan={5} className="px-4 py-4">
-                      {editForm(p)}
-                    </td>
-                  </tr>
+  const columns = useMemo<ColumnDef<ProductWithVariants, unknown>[]>(
+    () => [
+      {
+        id: "product",
+        header: sortableHeader<ProductWithVariants>("Product"),
+        accessorFn: (p) => p.name,
+        cell: ({ row }) => {
+          const p = row.original;
+          return (
+            <div className="flex items-center gap-3">
+              <div
+                className={`flex h-12 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg font-display text-lg font-extrabold text-ink/40 ${productPastel(p.category, row.index)}`}
+              >
+                {p.imageUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={p.imageUrl}
+                    alt={p.name}
+                    className="h-full w-full object-contain p-1"
+                  />
+                ) : (
+                  p.name.charAt(0)
                 )}
-              </Fragment>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      {/* Mobile cards */}
-      <ul className="space-y-4 md:hidden">
-        {products.map((p) => (
-          <li
-            key={p.id}
-            className="rounded-[20px] border border-ink/10 bg-white p-4"
-          >
-            <div className="flex justify-between gap-2">
-              <p className="min-w-0 font-medium">
-                {p.name} · {p.category}
-                {p.isSample && (
-                  <span className="ml-2 rounded-full bg-cream px-2 py-0.5 text-xs text-ink">
-                    နမူနာ
-                  </span>
-                )}
-              </p>
-              <p className="shrink-0 text-sm text-muted-foreground">
-                {p.totalStock} in stock
-              </p>
-            </div>
-            <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
-              {p.variants.map((v) => (
-                <li key={v.id}>
-                  {v.size} · {v.color} — {formatKs(variantPrice(p, v))} · stock{" "}
-                  {v.stock}
-                </li>
-              ))}
-            </ul>
-
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              {actionButtons(p)}
-            </div>
-            {deleteError && confirmDeleteId === p.id && (
-              <p className="mt-2 text-sm font-bold text-destructive">
-                {deleteError}
-              </p>
-            )}
-
-            {editingId === p.id && (
-              <div className="mt-4 border-t border-ink/10 pt-4">
-                {editForm(p)}
               </div>
-            )}
+              <div>
+                <p className="font-bold">{p.name}</p>
+                <p className="text-muted-foreground">{p.category}</p>
+                {p.isSample && <Badge className="mt-1">နမူနာ</Badge>}
+              </div>
+            </div>
+          );
+        },
+      },
+      {
+        id: "variants",
+        header: "Variants",
+        accessorFn: (p) => p.variants.length,
+        enableSorting: false,
+        cell: ({ row }) => (
+          <span className="text-muted-foreground">
+            {row.original.variants.length} variant
+            {row.original.variants.length === 1 ? "" : "s"}
+          </span>
+        ),
+      },
+      {
+        accessorKey: "totalStock",
+        header: sortableHeader<ProductWithVariants>("Stock"),
+        meta: { align: "right" },
+        cell: ({ row }) => (
+          <span className="font-bold">{row.original.totalStock}</span>
+        ),
+      },
+      {
+        id: "price",
+        header: sortableHeader<ProductWithVariants>("Price"),
+        accessorFn: (p) => p.minPrice,
+        meta: { align: "right" },
+        cell: ({ row }) => (
+          <span className="font-bold">{priceRange(row.original)}</span>
+        ),
+      },
+      {
+        id: "actions",
+        header: "Actions",
+        enableSorting: false,
+        enableHiding: false,
+        cell: ({ row }) => {
+          const p = row.original;
+          return (
+            <div>
+              <div className="flex flex-wrap gap-2">{actionButtons(p)}</div>
+              {deleteError && confirmDeleteId === p.id && (
+                <p className="mt-2 text-xs font-bold text-destructive">
+                  {deleteError}
+                </p>
+              )}
+            </div>
+          );
+        },
+      },
+    ],
+    [actionButtons, confirmDeleteId, deleteError, priceRange],
+  );
+
+  function variantLines(product: ProductWithVariants) {
+    return (
+      <ul className="space-y-1 text-sm text-muted-foreground">
+        {product.variants.map((v) => (
+          <li key={v.id}>
+            {v.size} · {v.color} — {formatKs(variantPrice(product, v))} ·
+            stock {v.stock}
           </li>
         ))}
       </ul>
-    </div>
+    );
+  }
+
+  function mobileCard(row: Row<ProductWithVariants>) {
+    const p = row.original;
+    return (
+      <div className="rounded-[20px] border border-ink/10 bg-white p-4">
+        <div className="flex justify-between gap-2">
+          <p className="min-w-0 font-medium">
+            {p.name} · {p.category}
+            {p.isSample && (
+              <span className="ml-2 rounded-full bg-cream px-2 py-0.5 text-xs text-ink">
+                နမူနာ
+              </span>
+            )}
+          </p>
+          <p className="shrink-0 text-sm text-muted-foreground">
+            {p.totalStock} in stock
+          </p>
+        </div>
+        <div className="mt-2">{variantLines(p)}</div>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          {actionButtons(p)}
+        </div>
+        {deleteError && confirmDeleteId === p.id && (
+          <p className="mt-2 text-sm font-bold text-destructive">
+            {deleteError}
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <DataTable
+      columns={columns}
+      data={products}
+      searchPlaceholder="Search products…"
+      globalFilterFn={productFilterFn}
+      renderExpandedRow={(row) => (
+        <div>
+          <p className="mb-1 text-xs font-bold text-muted-foreground">
+            Variants — size · colour — price · stock
+          </p>
+          {variantLines(row.original)}
+        </div>
+      )}
+      renderExtraRow={(row) =>
+        editingId === row.original.id ? editForm(row.original) : null
+      }
+      renderMobileCard={mobileCard}
+      renderMobileExtra={(row) =>
+        editingId === row.original.id ? (
+          <div className="mt-4 rounded-[20px] border border-ink/10 bg-white p-4">
+            {editForm(row.original)}
+          </div>
+        ) : null
+      }
+    />
   );
 }

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Banknote, Clock, Package, ShoppingBag } from "lucide-react";
 import { getAdminDashboardData } from "@/lib/admin-cache";
 import { formatKs } from "@/lib/utils";
-import { OrderStatusBadge } from "@/components/ui/order-status-badge";
+import { RecentOrdersTable } from "@/components/admin/RecentOrdersTable";
 
 export const dynamic = "force-dynamic";
 
@@ -82,22 +82,7 @@ export default async function AdminDashboard() {
             checks out.
           </p>
         ) : (
-          <ul className="space-y-2">
-            {recentOrders.map((o) => (
-              <li
-                key={o.id}
-                className="flex flex-wrap items-center gap-2 rounded-[20px] border border-ink/10 bg-white px-4 py-3"
-              >
-                <p className="min-w-0 flex-1 break-words font-bold">
-                  {o.customerName} · {formatKs(o.totalAmount)}
-                </p>
-                <span className="text-sm text-muted-foreground">
-                  {new Date(o.createdAt).toLocaleString()}
-                </span>
-                <OrderStatusBadge status={o.status} />
-              </li>
-            ))}
-          </ul>
+          <RecentOrdersTable orders={recentOrders} />
         )}
       </section>
     </div>
