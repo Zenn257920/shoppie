@@ -1,14 +1,13 @@
 import { getCachedProducts } from "@/lib/shop-cache";
 import { ShopHome } from "@/components/shop/ShopHome";
 import { Button } from "@/components/ui/button";
-import { getCurrentUser } from "@/lib/auth";
-import { redirect } from "next/navigation";
 
 // Live data on every request — no stale product list / stock.
+// The storefront is public: guests can browse without an account
+// (buying still needs one — see VariantPicker / checkout).
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
-  if (!(await getCurrentUser())) redirect("/login");
   const products = await getCachedProducts();
   return (
     <div>

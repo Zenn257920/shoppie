@@ -11,6 +11,28 @@ export function formatKs(amount: number): string {
   return `${amount.toLocaleString("en-US")} Ks`;
 }
 
+/**
+ * Validate a post-login redirect target: a same-origin path only.
+ * Returns undefined for anything absent, absolute, protocol-relative
+ * (//evil.com), or pointing back at the account forms (that would
+ * loop). Callers fall back to "/".
+ */
+export function getSafeNext(
+  value: string | string[] | undefined,
+): string | undefined {
+  if (typeof value !== "string") return undefined;
+  if (!value.startsWith("/") || value.startsWith("//")) return undefined;
+  if (
+    value === "/login" ||
+    value === "/register" ||
+    value.startsWith("/login?") ||
+    value.startsWith("/register?")
+  ) {
+    return undefined;
+  }
+  return value;
+}
+
 /** A variant's selling price: its override, or the product's base price. */
 export function variantPrice(
   product: typeof products.$inferSelect,

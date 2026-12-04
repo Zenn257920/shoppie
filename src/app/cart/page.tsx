@@ -7,6 +7,7 @@ import { Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
 import { DELIVERY_FEE_KYATS } from "@/lib/constants";
 import { formatKs } from "@/lib/utils";
 import { pastels } from "@/components/shop/ProductCard";
+import { DeliveryInfo } from "@/components/shop/DeliveryPaymentInfo";
 import { Button } from "@/components/ui/button";
 import CartLoading from "./loading";
 import {
@@ -182,6 +183,12 @@ export default function CartPage() {
               <span>Total</span>
               <span>{formatKs(subtotal + DELIVERY_FEE_KYATS)}</span>
             </p>
+          </div>
+          {/* Delivery areas / fee / time, before the buyer heads to
+              checkout — see DeliveryPaymentInfo (undecided values are
+              marked မသတ်မှတ်ရသေးပါ, never guessed). */}
+          <div className="mt-4">
+            <DeliveryInfo />
           </div>
           <Button asChild className="mt-5 w-full" size="lg">
             <Link href="/checkout">Checkout</Link>

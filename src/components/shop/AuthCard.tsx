@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { Lock, Mail, Phone, User, type LucideIcon } from "lucide-react";
@@ -103,7 +105,7 @@ function AuthField({
   );
 }
 
-function LoginForm() {
+function LoginForm({ next }: { next?: string }) {
   const router = useRouter();
   const dispatch = useDispatch();
   const [email, setEmail] = useState(() => formCache.login?.email ?? "");
@@ -149,7 +151,7 @@ function LoginForm() {
       return;
     }
     dispatch(showToast("Logged in"));
-    router.push("/");
+    router.push(next ?? "/");
     router.refresh();
   }
 
@@ -190,7 +192,7 @@ function LoginForm() {
   );
 }
 
-function RegisterForm() {
+function RegisterForm({ next }: { next?: string }) {
   const router = useRouter();
   const dispatch = useDispatch();
   const [name, setName] = useState(() => formCache.register?.name ?? "");
@@ -244,7 +246,7 @@ function RegisterForm() {
       return;
     }
     dispatch(showToast("Account created"));
-    router.push("/");
+    router.push(next ?? "/");
     router.refresh();
   }
 
@@ -356,7 +358,13 @@ function FormSide({
   );
 }
 
-export default function AuthCard({ mode }: { mode: AuthMode }) {
+export default function AuthCard({
+  mode,
+  next,
+}: {
+  mode: AuthMode;
+  next?: string;
+}) {
   const router = useRouter();
   const other: AuthMode = mode === "login" ? "register" : "login";
   const panel = PANEL[mode];
@@ -366,13 +374,43 @@ export default function AuthCard({ mode }: { mode: AuthMode }) {
   const shapeTo = SHAPE_LEFT[mode];
   const textFrom = other === "register" ? "50%" : "0%";
   const textTo = mode === "register" ? "50%" : "0%";
+  /** The return-to target survives the login/register toggle. */
+  const nextQuery = next ? `?next=${encodeURIComponent(next)}` : "";
 
   function toggle() {
-    router.replace(other === "login" ? "/login" : "/register");
+    router.replace(
+      `${other === "login" ? "/login" : "/register"}${nextQuery}`,
+    );
   }
 
   return (
     <div className="mx-auto w-full max-w-[850px]">
+      {/* Brand above the card: the shop logo (same file as the Header;
+          its cream background blends with the page) + the one-line
+          intro + a way back to browsing without signing in. Compact on
+          purpose — on a phone the card + form below must stay reachable
+          without the brand block pushing them off-screen. */}
+      <div className="mb-5 text-center">
+        <Link href="/" aria-label="shoppie — browse products">
+          <Image
+            src="/shoppie-logo.png"
+            alt="shoppie"
+            width={2736}
+            height={912}
+            priority
+            className="mx-auto h-8 w-auto sm:h-10"
+          />
+        </Link>
+        <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
+          နေ့စဉ်ဝတ် အဝတ်အစားနဲ့ ကလေးဝတ် တီရှပ်တွေကို အွန်လိုင်းကနေ ဝယ်ယူနိုင်တဲ့ဆိုင်
+        </p>
+        <Link
+          href="/"
+          className="mt-1 inline-block text-sm font-bold underline"
+        >
+          Browse products
+        </Link>
+      </div>
       <div className="relative flex flex-col overflow-hidden rounded-[30px] bg-white shadow-[0_20px_60px_rgba(23,20,15,0.15)] md:block md:h-[550px]">
         {/* Mobile: compact ink banner on top with the toggle button. */}
         <div className="bg-ink px-6 py-7 text-center text-cream md:hidden">
@@ -390,10 +428,10 @@ export default function AuthCard({ mode }: { mode: AuthMode }) {
         </div>
 
         <FormSide mode="register" active={mode === "register"}>
-          <RegisterForm />
+          <RegisterForm next={next} />
         </FormSide>
         <FormSide mode="login" active={mode === "login"}>
-          <LoginForm />
+          <LoginForm next={next} />
         </FormSide>
 
         {/* Desktop: the ink panel sweeps across the card. The inline

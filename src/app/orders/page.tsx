@@ -50,7 +50,7 @@ export default function OrdersPage() {
   const { data: orders, isLoading, error } = useMyOrders();
 
   useEffect(() => {
-    if (!isPending && !session?.user) router.push("/login");
+    if (!isPending && !session?.user) router.push("/login?next=/orders");
   }, [isPending, session, router]);
 
   const columns = useMemo<ColumnDef<OrderWithItems, unknown>[]>(

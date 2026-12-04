@@ -194,8 +194,8 @@ CSS transitions only. **Do not add framer-motion or any new dependency.**
 - The shop shows the PNG on its pastel panel — transparent background is
   what makes it blend with the card.
 - One image per product (the `products.image_url` field). All sizes/colours
-  of that product share it. If a colour needs its own photo later, add
-  `image_url` to `variants` — do not hack it with the product image.
+  of that product share it — unless a variant has its own photo in
+  `variants.image_url` (see §17), which wins for that size+colour.
 - Storage: in production the photo is stored in Vercel Blob (public URL);
   `public/uploads` is the dev-only fallback when Blob is not configured.
   (Cloudflare R2 was tried first but dropped 2026-12-04 — activating R2
@@ -481,3 +481,40 @@ the first): §8's no-new-dependency rule still applies to everything else.
   refetch + toast as before — the table is presentation only, it
   never owns the status-change logic (stock follows the status via
   `src/lib/order-stock.ts`).
+
+## 17. Variant photos (added 2026-12-04)
+
+`variants.image_url` (nullable, migration `drizzle/0002` — **not yet
+applied to production**; run `npm run db:push` from the laptop before
+this code goes live, or product queries 500 on the missing column).
+The product detail's main image follows the picked variant
+(`src/components/shop/ProductDetail.tsx`):
+- Variant photo set → it shows as the main image, no badge.
+- No variant photo → the product photo shows, with a **"နမူနာ ပုံ"**
+  badge on the image + a caption underneath ("ဒီပုံက နမူနာပါ — [colour]
+  အရောင်ရဲ့ ပုံအစစ် မဟုတ်ပါ") while a colour is picked. With no colour
+  picked yet, the product photo shows as-is, no badge.
+- No photo at all → the pastel panel + first letter, as in §5.
+- The cart thumbnail uses the same rule: the picked variant's photo,
+  else the product photo.
+- Photos follow §9 (real photos only, transparent PNG, 800×1000). One
+  photo per colour is enough — set the same file on every size row of
+  that colour (admin variant-photo upload does not exist yet).
+
+## 18. Delivery + payment info (added 2026-12-04)
+
+`src/components/shop/DeliveryPaymentInfo.tsx` — shown BEFORE any money
+moves: the delivery block in the cart summary + at the top of checkout,
+and the prepaid explainer on checkout when KBZPay / WavePay is picked
+(transfer steps in order, then verification time + refund rule).
+- **Never invent a value.** Delivery areas, fee policy, delivery time,
+  verification time and the refund rule are NOT decided yet — each is
+  shown as "မသတ်မှတ်ရသေးပါ". The only fee fact shown is the current
+  system behaviour (0 Ks added to this order while the fee is undecided).
+- Confirmed facts used: payment methods (COD / KBZPay / WavePay),
+  transfer recipient + phone (`WALLET_PAYMENT_RECIPIENT` /
+  `WALLET_PAYMENT_PHONE`), proof required for KBZPay / WavePay (JPG /
+  PNG / WebP, 5 MB), admin verifies the proof then confirms the order.
+- Copy is Burmese (explanatory text for Myanmar buyers); method names
+  stay as-is. The info is presentation only — the payment flow, proof
+  validation and order flow are unchanged.

@@ -12,12 +12,14 @@ import {
   PAYMENT_METHODS,
   PAYMENT_METHOD_LABELS,
   PAYMENT_PROOF_REQUIRED,
-  WALLET_PAYMENT_PHONE,
-  WALLET_PAYMENT_RECIPIENT,
   type PaymentMethod,
 } from "@/lib/constants";
 import { formatKs } from "@/lib/utils";
 import { checkoutSchema } from "@/lib/checkout-schema";
+import {
+  DeliveryInfo,
+  PrepaidPaymentExplainer,
+} from "@/components/shop/DeliveryPaymentInfo";
 import { showErrorToast, showToast } from "@/store/uiSlice";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -82,9 +84,10 @@ export default function CheckoutPage() {
     }
   }, [session]);
 
-  // Guests can't check out — send them to /login (the API 401s them too).
+  // Guests can't check out — send them to /login (the API 401s them too),
+  // and bring them back here after sign-in.
   useEffect(() => {
-    if (mounted && !sessionPending && !session?.user) router.push("/login");
+    if (mounted && !sessionPending && !session?.user) router.push("/login?next=/checkout");
   }, [mounted, sessionPending, session, router]);
 
   const [name, setName] = useState("");
@@ -228,6 +231,10 @@ export default function CheckoutPage() {
   return (
     <div>
       <h1 className="mb-4 font-display text-2xl font-extrabold tracking-[-0.02em]">Checkout</h1>
+      {/* Delivery areas / fee / time, before any money moves. */}
+      <div className="mb-4">
+        <DeliveryInfo />
+      </div>
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <div>
           <label htmlFor="checkout-name" className="mb-1 block text-sm font-medium">Name</label>
@@ -310,15 +317,22 @@ export default function CheckoutPage() {
               </label>
             ))}
           </div>
+          {!needsProof && (
+            <p className="mt-2 text-sm text-muted-foreground">
+              Cash on Delivery — ပစ္စည်းရောက်မှ ငွေပေးချေပါ။
+            </p>
+          )}
         </div>
         {needsProof && (
           <div>
-            <div className="mb-4 rounded-[20px] border border-ink/10 bg-white p-4 text-sm">
-              <p className="font-bold">Transfer {formatKs(total)} by {PAYMENT_METHOD_LABELS[paymentMethod]}</p>
-              <p className="mt-2">Recipient: {WALLET_PAYMENT_RECIPIENT}</p>
-              <p>Phone: <a className="font-bold underline" href={`tel:${WALLET_PAYMENT_PHONE}`}>{WALLET_PAYMENT_PHONE}</a></p>
-              <p className="mt-2 text-muted-foreground">After transferring, upload your payment screenshot below.</p>
-            </div>
+            {/* The transfer steps, in order, before the buyer transfers:
+                amount + recipient + screenshot step + verification time
+                + refund rule (the last two are not set yet — the
+                component says so). */}
+            <PrepaidPaymentExplainer
+              method={paymentMethod as "kbzpay" | "wavepay"}
+              total={total}
+            />
             <label htmlFor="checkout-proof" className="mb-1 block text-sm font-medium">
               Payment proof (screenshot)
             </label>

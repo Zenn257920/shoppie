@@ -1,11 +1,16 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useDispatch } from "react-redux";
 import { Minus, Plus } from "lucide-react";
 import { useSession } from "@/lib/auth-client";
-import { formatKs, variantPrice, type ProductWithVariants } from "@/lib/utils";
+import {
+  formatKs,
+  variantPrice,
+  type ProductWithVariants,
+  type VariantRow,
+} from "@/lib/utils";
 import { addToCart } from "@/store/cartSlice";
 import { showErrorToast, showToast } from "@/store/uiSlice";
 import { Button } from "@/components/ui/button";
@@ -16,8 +21,17 @@ import { Button } from "@/components/ui/button";
  *
  * Selected size / color = black pill (DESIGN.md §13); the quantity
  * minus button is disabled at 1.
+ *
+ * `onSelectionChange` reports the picked variant (or null) so the
+ * product page can show that variant's photo as the main image.
  */
-export function VariantPicker({ product }: { product: ProductWithVariants }) {
+export function VariantPicker({
+  product,
+  onSelectionChange,
+}: {
+  product: ProductWithVariants;
+  onSelectionChange?: (variant: VariantRow | null) => void;
+}) {
   const dispatch = useDispatch();
   const router = useRouter();
   const { data: session } = useSession();
@@ -39,14 +53,23 @@ export function VariantPicker({ product }: { product: ProductWithVariants }) {
       ? product.variants.find((v) => v.size === size && v.color === color)
       : undefined;
 
+  // Report the picked variant upward (the product page's main image
+  // follows it). The parent passes a stable callback, so this runs
+  // only when the selection actually changes.
+  useEffect(() => {
+    onSelectionChange?.(selected ?? null);
+  }, [selected, onSelectionChange]);
+
   const price = selected ? variantPrice(product, selected) : product.minPrice;
 
   function handleAdd() {
-    // Buying needs an account now — a guest tapping Add to cart gets an
-    // error toast and is sent to /login (the cart stays empty for guests).
+    // Buying needs an account — a guest tapping Add to cart gets an
+    // error toast and is sent to /login, and comes back to this product
+    // page after signing in (the item is NOT auto-added — they tap
+    // Add to cart again). The cart itself is untouched.
     if (!session?.user) {
       dispatch(showErrorToast("Please log in to shop"));
-      router.push("/login");
+      router.push(`/login?next=${encodeURIComponent(`/products/${product.id}`)}`);
       return;
     }
     if (!selected || selected.stock <= 0) return;
@@ -58,7 +81,9 @@ export function VariantPicker({ product }: { product: ProductWithVariants }) {
         size: selected.size,
         color: selected.color,
         price: variantPrice(product, selected),
-        imageUrl: product.imageUrl,
+        // The cart thumbnail follows the picked variant: its own photo
+        // when it has one, else the product photo.
+        imageUrl: selected.imageUrl ?? product.imageUrl,
         quantity,
       }),
     );

@@ -6,7 +6,9 @@ import { getProductById, getProductsWithVariants } from "@/lib/products";
 
 const THREE_MINUTES = 180;
 
-// Authentication is checked by each page or route before calling these.
+// Product data is public (storefront + product detail need no account);
+// authentication is checked by the gated pages and routes that call
+// the order/account helpers below — never by these two.
 export const getCachedProducts = unstable_cache(getProductsWithVariants,
   ["shop-products-v1"], { revalidate: THREE_MINUTES, tags: ["shop-products"] });
 

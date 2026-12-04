@@ -7,18 +7,35 @@ import { Header } from "@/components/shop/Header";
 import { Toast } from "@/components/shop/Toast";
 import { SHOP_NAME } from "@/lib/constants";
 
-/** Guests can only use the account forms. Hide shop content while auth resolves. */
+/**
+ * Browsing is public: the storefront (/) and product detail
+ * (/products/[id]) need no account — guests can see products, prices,
+ * search and filters. Everything else (cart, checkout, orders, admin)
+ * still needs a signed-in account: guests are sent to /login with a
+ * `next` param so a successful sign-in returns them to the page they
+ * were trying to reach. Account forms (/login, /register) are exempt.
+ * Hide shop content while auth resolves (gated pages only).
+ */
 export function AuthGate({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { data: session, isPending } = useSession();
   const accountForm = pathname === "/login" || pathname === "/register";
+  const publicRoute = pathname === "/" || pathname.startsWith("/products/");
 
   useEffect(() => {
-    if (!accountForm && !isPending && !session?.user) router.replace("/login");
-  }, [accountForm, isPending, session?.user, router]);
+    if (
+      !accountForm &&
+      !publicRoute &&
+      !isPending &&
+      !session?.user
+    ) {
+      router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+    }
+  }, [accountForm, publicRoute, isPending, session?.user, router, pathname]);
 
-  if (!accountForm && (isPending || !session?.user)) return null;
+  if (!accountForm && !publicRoute && (isPending || !session?.user))
+    return null;
 
   return (
     <>

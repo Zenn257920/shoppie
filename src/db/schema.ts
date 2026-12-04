@@ -106,6 +106,10 @@ export const variants = pgTable("variants", {
   stock: integer("stock").notNull().default(0),
   // Null = use the product's base_price.
   priceOverride: integer("price_override"),
+  // Photo for this size+color, when it has its own (DESIGN.md §9/§17).
+  // Null = fall back to the product's image_url (and the UI marks it
+  // as a sample photo while a colour is picked).
+  imageUrl: text("image_url"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 }, (table) => [check("variants_stock_nonnegative", sql`${table.stock} >= 0`)]);
 

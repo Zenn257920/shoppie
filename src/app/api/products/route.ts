@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import { getCachedProducts } from "@/lib/shop-cache";
-import { getCurrentUser } from "@/lib/auth";
 
-/** GET /api/products — all products with their variants. */
+/** GET /api/products — all products with their variants.
+ * Public: the storefront needs no account. The payload is public
+ * product data only (name, price, stock, images) — no internal or
+ * cost fields exist on these rows. */
 export async function GET() {
-  if (!(await getCurrentUser())) return NextResponse.json({ error: "Please log in" }, { status: 401 });
   const products = await getCachedProducts();
   return NextResponse.json(products);
 }
