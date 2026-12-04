@@ -74,7 +74,13 @@ export function DeliveryZoneSelect({
       </Select>
       {zone && (
         <p className="mt-2 text-sm text-muted-foreground">
-          ပို့ခ {formatKs(zone.feeKyats)} · {zone.eta}
+          {/* Fee and ETA on separate lines: the old single line
+              wrapped the ETA mid-phrase ("…၁ ပတ် / အတွင်း") in the
+              narrow cart aside, even on desktop. */}
+          <span className="whitespace-nowrap">
+            ပို့ခ {formatKs(zone.feeKyats)}
+          </span>
+          <span className="block">{zone.eta}</span>
         </p>
       )}
       {!zone && !isOther && (

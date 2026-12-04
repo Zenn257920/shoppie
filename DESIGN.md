@@ -457,6 +457,13 @@ Nunito).
 - There is deliberately NO "Forgot Password?" link: shoppie has no
   /forgot-password route and password-reset mail is not configured (see
   AGENTS.md TODOs) — that is a separate feature, not part of this card.
+- Loading state (`src/components/shop/AuthLoading.tsx`, used by
+  `src/app/login/loading.tsx` and `src/app/register/loading.tsx`, added
+  2026-12-05): a static mirror of this card (brand block + 850×550 white
+  card + ink panel + field skeletons; login 2 fields, register 4). It
+  exists because the pages `await searchParams` and suspend — without
+  these files the toggle fell back to the root loading.tsx and the HOME
+  skeleton flashed before the form on slow connections.
 
 ## 16. TanStack Table (added 2026-12-04)
 
@@ -531,6 +538,13 @@ and the prepaid explainer on checkout when KBZPay / WavePay is picked
 - Copy is Burmese (explanatory text for Myanmar buyers); method names
   stay as-is. The info is presentation only — the payment flow, proof
   validation and order flow are unchanged.
+- **Mobile wrapping (fixed 2026-12-05):** Burmese has no spaces inside
+  words, so a squeezed column stacks characters vertically. The fee /
+  ETA rows stack (label above, value below) at every width — the box
+  also sits in the narrow cart aside on desktop, so no viewport
+  breakpoint makes side-by-side safe. The 8 other cities are chips
+  (one unbreakable unit each), not a "·"-separated paragraph. The zone
+  hint under the dropdown puts the fee and the ETA on separate lines.
 
 ## 19. Delivery zones + checkout order review (added 2026-12-04)
 
@@ -569,13 +583,15 @@ and the prepaid explainer on checkout when KBZPay / WavePay is picked
   Checkout has NO draft mechanism — name/phone re-prefill from the
   session on remount, nothing else is preserved; do not assume one
   exists.
-- **Size guide** (`src/components/shop/SizeGuide.tsx`, next to the Size
-  label on product detail): shows shoulder / chest / length in cm
-  per size when the product has that data — and there is NO such data
-  in the repo yet, so today it shows the honest "measurements not set
-  yet" state. Never invent measurements; Kaung must supply them per
-  product/size (shoulder/chest/length in cm) before the guide can
-  show numbers.
+- **Size guide — REMOVED at Kaung's request (2026-12-05).** It used to sit
+  next to the Size label on product detail, but Kaung asked for it to be
+  taken off. The component file (`src/components/shop/SizeGuide.tsx`) is
+  still in the repo, unused, pending deletion via GitHub web (the
+  snapshot push cannot express deletions). The guide returns only if
+  Kaung asks for it AND supplies real measurements — there is NO
+  shoulder/chest/length data in the repo, so never invent numbers;
+  measurements must come from him per product/size (shoulder/chest/
+  length in cm) before the guide can show numbers.
 - **Colour before size** on product detail: all colours are always
   visible; after a size is picked, in-stock combos show the remaining
   stock, stock-0 combos are disabled with "Out of stock", and a colour

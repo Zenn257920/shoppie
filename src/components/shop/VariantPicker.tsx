@@ -14,7 +14,6 @@ import {
 import { addToCart } from "@/store/cartSlice";
 import { showErrorToast, showToast } from "@/store/uiSlice";
 import { Button } from "@/components/ui/button";
-import { SizeGuide } from "@/components/shop/SizeGuide";
 
 /**
  * Size / color picker + quantity + Add to Cart on the product page.
@@ -117,13 +116,7 @@ export function VariantPicker({
   return (
     <div className="mt-6 space-y-4">
       <div>
-        <div className="mb-2 flex items-center justify-between gap-2">
-          <p className="text-sm font-medium">Size</p>
-          {/* No measurement data exists in the repo yet, so the guide
-              opens with an honest "not set yet" state (see SizeGuide)
-              instead of invented numbers. */}
-          <SizeGuide />
-        </div>
+        <p className="mb-2 text-sm font-medium">Size</p>
         <div className="flex flex-wrap gap-2">
           {sizes.map((s) => {
             const inStock = product.variants.some(

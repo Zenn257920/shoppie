@@ -37,27 +37,46 @@ export function DeliveryInfo() {
       </h2>
       <p className="mt-2 text-muted-foreground">
         ပို့ဆောင်နိုင်တဲ့ ဒေသ — ရန်ကုန်မြို့တွင်း (
-        {YANGON_CITY_TOWNSHIPS.length} မြို့နယ်) ·{" "}
-        {OTHER_MAJOR_CITIES.map((c) => c.name).join(" · ")}
+        {YANGON_CITY_TOWNSHIPS.length} မြို့နယ်)
       </p>
-      <ul className="mt-2 space-y-1 text-muted-foreground">
-        <li className="flex justify-between gap-2">
+      {/* The 8 other cities as chips — each city is one unbreakable
+          unit, so a name never splits across lines on a narrow phone.
+          The old "·"-separated paragraph broke long Burmese words
+          mid-word on mobile (Kaung's screenshot, 2026-12-05). */}
+      <ul
+        className="mt-2 flex flex-wrap gap-1.5"
+        aria-label="အခြားမြို့ကြီးများ"
+      >
+        {OTHER_MAJOR_CITIES.map((c) => (
+          <li
+            key={c.id}
+            className="whitespace-nowrap rounded-full border border-ink/10 bg-cream px-2.5 py-1 text-xs font-bold text-ink"
+          >
+            {c.name}
+          </li>
+        ))}
+      </ul>
+      {/* Fee / ETA rows stack (label above, value below) at every
+          width. The old `flex justify-between` with a `shrink-0`
+          value squeezed the Burmese label into a ~40px column on
+          phones (one character per line) — and the box also sits in
+          the narrow cart aside on desktop, so no viewport breakpoint
+          makes side-by-side safe. The value may wrap now too, only
+          at spaces. */}
+      <ul className="mt-3 space-y-2 text-muted-foreground">
+        <li className="flex flex-col gap-0.5">
           <span>ပို့ခ</span>
-          <span className="shrink-0 font-bold text-ink">
+          <span className="font-bold text-ink">
             တစ်အော်ဒါ {formatKs(DELIVERY_FEE_PER_ORDER_KYATS)}
           </span>
         </li>
-        <li className="flex justify-between gap-2">
+        <li className="flex flex-col gap-0.5">
           <span>ကြာချိန် — ရန်ကုန်မြို့တွင်း</span>
-          <span className="shrink-0 font-bold text-ink">
-            {YANGON_CITY_ETA}
-          </span>
+          <span className="font-bold text-ink">{YANGON_CITY_ETA}</span>
         </li>
-        <li className="flex justify-between gap-2">
+        <li className="flex flex-col gap-0.5">
           <span>ကြာချိန် — အခြားမြို့ကြီးများ</span>
-          <span className="shrink-0 font-bold text-ink">
-            {OTHER_CITIES_ETA}
-          </span>
+          <span className="font-bold text-ink">{OTHER_CITIES_ETA}</span>
         </li>
       </ul>
       <p className="mt-2 text-xs text-muted-foreground">
