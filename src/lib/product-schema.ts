@@ -1,0 +1,94 @@
+import { z } from "zod";
+
+/**
+ * Shared Zod validation for admin product forms + API routes — one source
+ * of truth so the client form and the server can never drift apart.
+ *
+ * - productFormSchema: the full form (POST /api/admin/products + the
+ *   client form). Every field is required except description (defaults
+ *   to "") and imageUrl (null when no photo).
+ * - productPatchSchema: the partial form (PATCH /api/admin/products/[id]).
+ *   Same field rules, but every field is optional — only the fields
+ *   present in the body are validated and updated. The variant
+ *   id-membership checks and the order guards still live in the PATCH
+ *   route (they need the DB, so Zod can't do them).
+ *
+ * One deliberate change from the old manual validation: an empty category
+ * used to silently fall back to "general". It now fails validation
+ * ("Category is required") — the admin picks a real category instead.
+ */
+
+const nameSchema = z
+  .string()
+  .trim()
+  .min(1, "Product name is required")
+  .max(120, "Product name must be 120 characters or fewer");
+
+const descriptionSchema = z.string().trim();
+
+const basePriceSchema = z
+  .number()
+  .int("Base price must be a positive whole number of Ks")
+  .positive("Base price must be a positive whole number of Ks");
+
+const categorySchema = z
+  .string()
+  .trim()
+  .min(1, "Category is required");
+
+/** Accepts a URL string, "" or null — always parses to a URL or null. */
+const imageUrlSchema = z
+  .string()
+  .nullable()
+  .optional()
+  .transform((value) => {
+    const trimmed = typeof value === "string" ? value.trim() : "";
+    return trimmed === "" ? null : trimmed;
+  });
+
+const stockSchema = z
+  .number()
+  .int("Stock must be a whole number (0 or more)")
+  .min(0, "Stock must be a whole number (0 or more)");
+
+const priceOverrideSchema = z
+  .number()
+  .int("Price override must be a positive whole number of Ks")
+  .positive("Price override must be a positive whole number of Ks")
+  .nullish();
+
+export const productVariantSchema = z.object({
+  /** DB id of an existing variant (edit mode). New rows have no id. */
+  id: z.string().min(1).nullish(),
+  size: z.string().trim().min(1, "Variant size is required"),
+  color: z.string().trim().min(1, "Variant color is required"),
+  stock: stockSchema,
+  priceOverride: priceOverrideSchema,
+});
+
+export const productFormSchema = z.object({
+  name: nameSchema,
+  description: descriptionSchema.default(""),
+  basePrice: basePriceSchema,
+  category: categorySchema,
+  imageUrl: imageUrlSchema,
+  variants: z
+    .array(productVariantSchema)
+    .min(1, "Add at least one variant (size + color)"),
+});
+
+export const productPatchSchema = z.object({
+  name: nameSchema.optional(),
+  description: descriptionSchema.optional(),
+  basePrice: basePriceSchema.optional(),
+  category: categorySchema.optional(),
+  imageUrl: imageUrlSchema.optional(),
+  variants: z
+    .array(productVariantSchema)
+    .min(1, "Add at least one variant (size + color)")
+    .optional(),
+});
+
+export type ProductVariantInput = z.infer<typeof productVariantSchema>;
+export type ProductFormInput = z.infer<typeof productFormSchema>;
+export type ProductPatchInput = z.infer<typeof productPatchSchema>;

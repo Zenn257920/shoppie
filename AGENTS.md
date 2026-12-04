@@ -46,7 +46,7 @@ transparent PNG on pastel cards, or cleaned supplier photos). No Google
 images, no AI model photos.
 Current state (V1, Dec 2026)
 Scaffold complete and verified: tsc + lint clean, dev server renders 6 seeded sample products (marked နမူနာ), guest COD checkout tested end-to-end (stock decrements, order readable by phone), Better Auth sign-up tested.
-Known TODOs: DELIVERY_FEE_KYATS = 0 (delivery fee undecided); proof uploads go to public/uploads (dev only — needs real storage before launch); admin product add/edit forms are list-only; trustedOrigins is localhost-only (add the production domain before deploy); password-reset email not configured; checkout stock check has no transaction (oversell-by-one race possible).
+Known TODOs: DELIVERY_FEE_KYATS = 0 (delivery fee undecided); proof uploads go to public/uploads (dev only — needs real storage before launch); admin product add/edit/delete forms done (2026-12-04, incl. variant order guards); trustedOrigins is localhost-only (add the production domain before deploy); password-reset email not configured; checkout stock check has no transaction (oversell-by-one race possible).
 How to work with me
 I am Kaung, a frontend developer in Myanmar learning fullstack. Explain what you change and why, briefly, in Burmese when I ask in Burmese. Teach step by step with small code examples.
 When styling, follow DESIGN.md; when adding a UI component, prefer

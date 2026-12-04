@@ -1,0 +1,212 @@
+import { randomUUID } from "node:crypto";
+import { NextResponse } from "next/server";
+import { eq, inArray } from "drizzle-orm";
+import { db } from "@/db";
+import { orderItems, products, variants } from "@/db/schema";
+import { getProductById } from "@/lib/products";
+import { productPatchSchema } from "@/lib/product-schema";
+import { requireAdmin } from "@/lib/require-admin";
+
+/**
+ * PATCH /api/admin/products/[id] — edit a product + its variants (admin only).
+ * The body is validated with the shared productPatchSchema (the partial
+ * form of the product schema — same field rules, every field optional).
+ * Product fields are updated only when present in the body. For variants:
+ * rows with an id update the matching variant (must belong to this product),
+ * rows without an id are inserted, and existing variants omitted from the
+ * list are deleted — but only when no order_items reference them.
+ *
+ * NOTE: the Neon HTTP driver has no interactive transactions, so the
+ * updates run as sequential statements (same caveat as POST / checkout).
+ */
+export async function PATCH(
+  req: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  const admin = await requireAdmin();
+  if (!admin) {
+    return NextResponse.json({ error: "Admin only" }, { status: 403 });
+  }
+  const { id } = await params;
+
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+  }
+
+  const product = await getProductById(id);
+  if (!product) {
+    return NextResponse.json({ error: "Product not found" }, { status: 404 });
+  }
+
+  const parsed = productPatchSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message ?? "Invalid product data" },
+      { status: 400 },
+    );
+  }
+  const { name, description, basePrice, category, imageUrl } = parsed.data;
+
+  // Variants — only when present in the body.
+  let cleanVariants:
+    | {
+        id: string | null;
+        size: string;
+        color: string;
+        stock: number;
+        priceOverride: number | null;
+      }[]
+    | undefined;
+  let variantIdsToDelete: string[] = [];
+  if (parsed.data.variants !== undefined) {
+    const existingIds = new Set(product.variants.map((v) => v.id));
+    const seenIds = new Set<string>();
+    cleanVariants = [];
+    for (let i = 0; i < parsed.data.variants.length; i++) {
+      const v = parsed.data.variants[i];
+      let variantId: string | null = null;
+      if (v.id !== undefined && v.id !== null) {
+        if (!existingIds.has(v.id)) {
+          return NextResponse.json(
+            { error: `Variant ${i + 1}: unknown variant id` },
+            { status: 400 },
+          );
+        }
+        if (seenIds.has(v.id)) {
+          return NextResponse.json(
+            { error: `Variant ${i + 1}: duplicate variant id` },
+            { status: 400 },
+          );
+        }
+        seenIds.add(v.id);
+        variantId = v.id;
+      }
+      cleanVariants.push({
+        id: variantId,
+        size: v.size,
+        color: v.color,
+        stock: v.stock,
+        priceOverride: v.priceOverride ?? null,
+      });
+    }
+
+    // Variants omitted from the list are removed — unless an order
+    // references one, in which case the whole PATCH is refused so the
+    // admin can set its stock to 0 instead. (order_items.variant_id has
+    // no ON DELETE action, so the DB would reject the delete anyway.)
+    const omitted = product.variants.filter((v) => !seenIds.has(v.id));
+    if (omitted.length > 0) {
+      const refs = await db
+        .select({ variantId: orderItems.variantId })
+        .from(orderItems)
+        .where(
+          inArray(
+            orderItems.variantId,
+            omitted.map((v) => v.id),
+          ),
+        )
+        .limit(1);
+      if (refs.length > 0) {
+        return NextResponse.json(
+          {
+            error:
+              "A variant you removed has orders and can't be removed — set its stock to 0 instead",
+          },
+          { status: 400 },
+        );
+      }
+      variantIdsToDelete = omitted.map((v) => v.id);
+    }
+  }
+
+  // Apply the updates, sequentially (no transaction on the HTTP driver).
+  const set: {
+    name?: string;
+    description?: string;
+    basePrice?: number;
+    category?: string;
+    imageUrl?: string | null;
+  } = {};
+  if (name !== undefined) set.name = name;
+  if (description !== undefined) set.description = description;
+  if (basePrice !== undefined) set.basePrice = basePrice;
+  if (category !== undefined) set.category = category;
+  if (imageUrl !== undefined) set.imageUrl = imageUrl;
+  if (Object.keys(set).length > 0) {
+    await db.update(products).set(set).where(eq(products.id, id));
+  }
+  if (cleanVariants !== undefined) {
+    const now = new Date();
+    for (const v of cleanVariants) {
+      if (v.id) {
+        await db
+          .update(variants)
+          .set({
+            size: v.size,
+            color: v.color,
+            stock: v.stock,
+            priceOverride: v.priceOverride,
+          })
+          .where(eq(variants.id, v.id));
+      } else {
+        await db.insert(variants).values({
+          id: randomUUID(),
+          productId: id,
+          size: v.size,
+          color: v.color,
+          stock: v.stock,
+          priceOverride: v.priceOverride,
+          createdAt: now,
+        });
+      }
+    }
+    for (const variantId of variantIdsToDelete) {
+      await db.delete(variants).where(eq(variants.id, variantId));
+    }
+  }
+
+  const updated = await getProductById(id);
+  return NextResponse.json(updated);
+}
+
+/**
+ * DELETE /api/admin/products/[id] — delete a product (admin only).
+ * Refused when any order references one of its variants. Otherwise the
+ * product is deleted and its variants cascade (variants.product_id is
+ * ON DELETE CASCADE).
+ */
+export async function DELETE(
+  _req: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  const admin = await requireAdmin();
+  if (!admin) {
+    return NextResponse.json({ error: "Admin only" }, { status: 403 });
+  }
+  const { id } = await params;
+
+  const product = await getProductById(id);
+  if (!product) {
+    return NextResponse.json({ error: "Product not found" }, { status: 404 });
+  }
+  const variantIds = product.variants.map((v) => v.id);
+  if (variantIds.length > 0) {
+    const refs = await db
+      .select({ id: orderItems.id })
+      .from(orderItems)
+      .where(inArray(orderItems.variantId, variantIds))
+      .limit(1);
+    if (refs.length > 0) {
+      return NextResponse.json(
+        { error: "This product has orders and can't be deleted" },
+        { status: 400 },
+      );
+    }
+  }
+
+  await db.delete(products).where(eq(products.id, id));
+  return NextResponse.json({ deleted: true });
+}

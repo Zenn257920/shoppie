@@ -1,0 +1,478 @@
+"use client";
+
+import { Fragment, useRef, useState } from "react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  productFormSchema,
+  type ProductFormInput as ProductFormValues,
+  type ProductVariantInput,
+} from "@/lib/product-schema";
+
+/**
+ * Shared product form fields for the admin add + edit forms. One editor
+ * for both flows so the fields, validation and photo upload can never
+ * drift apart. The parent owns the submit call (POST for add, PATCH for
+ * edit) and the surrounding card/heading; this component owns the field
+ * state, the photo upload and the client-side validation.
+ *
+ * Validation is the shared Zod schema from @/lib/product-schema (the same
+ * schema the API routes use). Field errors show under the offending
+ * field; form-level errors (e.g. no variants at all) use the error line.
+ *
+ * Variants carry their DB id when editing an existing product; rows
+ * without an id are new variants. Rows left fully blank are dropped on
+ * submit — in edit mode a dropped row means "delete this variant" (the
+ * API refuses that when the variant has orders).
+ */
+
+/** Validated form values — the inferred type of productFormSchema. */
+export type { ProductFormValues, ProductVariantInput };
+
+export interface ProductFormInitial {
+  name?: string;
+  description?: string;
+  basePrice?: string;
+  category?: string;
+  imageUrl?: string | null;
+  variants?: {
+    id?: string;
+    size: string;
+    color: string;
+    stock: number;
+    priceOverride: number | null;
+  }[];
+}
+
+interface VariantRow {
+  id?: string;
+  size: string;
+  color: string;
+  stock: string;
+  priceOverride: string;
+}
+
+const emptyRow = (): VariantRow => ({
+  size: "",
+  color: "",
+  stock: "",
+  priceOverride: "",
+});
+
+function initialRows(initial: ProductFormInitial): VariantRow[] {
+  if (!initial.variants || initial.variants.length === 0) {
+    return [emptyRow(), emptyRow()];
+  }
+  return initial.variants.map((v) => ({
+    id: v.id,
+    size: v.size,
+    color: v.color,
+    stock: String(v.stock),
+    priceOverride:
+      v.priceOverride === null || v.priceOverride === undefined
+        ? ""
+        : String(v.priceOverride),
+  }));
+}
+
+interface ProductFormFieldsProps {
+  initial: ProductFormInitial;
+  /** Prefix for label ids — must be unique when several forms share a page. */
+  idPrefix: string;
+  submitLabel: string;
+  busyLabel: string;
+  cancelLabel?: string;
+  /** Called with the cleaned values; resolves to the success message. */
+  onSubmit: (values: ProductFormValues) => Promise<string>;
+  /** Called after a successful submit (e.g. refresh the list). */
+  onSubmitted?: () => void;
+  /** When set, a Cancel button is shown. */
+  onCancel?: () => void;
+  /** Add form only: clear the fields after a successful submit. */
+  resetOnSuccess?: boolean;
+}
+
+export function ProductFormFields({
+  initial,
+  idPrefix,
+  submitLabel,
+  busyLabel,
+  cancelLabel = "Cancel",
+  onSubmit,
+  onSubmitted,
+  onCancel,
+  resetOnSuccess = false,
+}: ProductFormFieldsProps) {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const [name, setName] = useState(initial.name ?? "");
+  const [description, setDescription] = useState(initial.description ?? "");
+  const [basePrice, setBasePrice] = useState(initial.basePrice ?? "");
+  const [category, setCategory] = useState(initial.category ?? "");
+  const [imageUrl, setImageUrl] = useState<string | null>(
+    initial.imageUrl ?? null,
+  );
+  const [uploading, setUploading] = useState(false);
+  const [variants, setVariants] = useState<VariantRow[]>(() =>
+    initialRows(initial),
+  );
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+  /** Per-field errors from the Zod schema, keyed by field ("name",
+   * "basePrice", "category") or variant row ("variants.0.stock"). */
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
+  function clearFieldError(key: string) {
+    setFieldErrors((errs) => {
+      if (!(key in errs)) return errs;
+      const next = { ...errs };
+      delete next[key];
+      return next;
+    });
+  }
+
+  function clearVariantErrors(index: number) {
+    const prefix = `variants.${index}.`;
+    setFieldErrors((errs) => {
+      if (!Object.keys(errs).some((key) => key.startsWith(prefix))) return errs;
+      const next = { ...errs };
+      for (const key of Object.keys(next)) {
+        if (key.startsWith(prefix)) delete next[key];
+      }
+      return next;
+    });
+  }
+
+  function variantErrors(index: number): string[] {
+    const prefix = `variants.${index}.`;
+    return Object.entries(fieldErrors)
+      .filter(([key]) => key.startsWith(prefix))
+      .map(([, message]) => message);
+  }
+
+  function updateVariant(index: number, patch: Partial<VariantRow>) {
+    clearVariantErrors(index);
+    setVariants((rows) =>
+      rows.map((row, i) => (i === index ? { ...row, ...patch } : row)),
+    );
+  }
+
+  async function handleImageSelect(file: File | undefined) {
+    if (!file) return;
+    setError(null);
+    setUploading(true);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const res = await fetch("/api/admin/upload-image", {
+        method: "POST",
+        body: form,
+      });
+      const data = (await res.json()) as { url?: string; error?: string };
+      if (!res.ok) throw new Error(data.error ?? "Image upload failed");
+      setImageUrl(data.url ?? null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Image upload failed");
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  function reset() {
+    setName("");
+    setDescription("");
+    setBasePrice("");
+    setCategory("");
+    setImageUrl(null);
+    setVariants([emptyRow(), emptyRow()]);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setSuccess(null);
+    setFieldErrors({});
+
+    // Rows left fully blank are dropped; a dropped row in edit mode means
+    // "delete this variant" (the API refuses that when it has orders).
+    const cleanVariants = variants
+      .map((v) => ({
+        id: v.id,
+        size: v.size.trim(),
+        color: v.color.trim(),
+        stock: v.stock.trim() === "" ? 0 : Number(v.stock),
+        priceOverride:
+          v.priceOverride.trim() === "" ? null : Number(v.priceOverride),
+      }))
+      .filter((v) => v.size !== "" || v.color !== "");
+
+    const parsed = productFormSchema.safeParse({
+      name: name.trim(),
+      description: description.trim(),
+      basePrice: Number(basePrice),
+      category: category.trim(),
+      imageUrl,
+      variants: cleanVariants,
+    });
+    if (!parsed.success) {
+      const errs: Record<string, string> = {};
+      let formError: string | null = null;
+      for (const issue of parsed.error.issues) {
+        const path = issue.path;
+        if (path.length === 0 || (path[0] === "variants" && path.length === 1)) {
+          // Form-level (e.g. no variants at all) — shown on the error line.
+          formError ??= issue.message;
+        } else if (path[0] === "variants" && typeof path[1] === "number") {
+          const key = `variants.${path[1]}.${String(path[2] ?? "row")}`;
+          errs[key] ??= issue.message;
+        } else {
+          const key = String(path[0]);
+          errs[key] ??= issue.message;
+        }
+      }
+      setFieldErrors(errs);
+      if (formError) setError(formError);
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const message = await onSubmit(parsed.data);
+      setSuccess(message);
+      if (resetOnSuccess) reset();
+      onSubmitted?.();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save the product");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+      <div>
+        <label htmlFor={`${idPrefix}name`} className="mb-1 block text-sm font-bold">
+          Name
+        </label>
+        <Input
+          id={`${idPrefix}name`}
+          value={name}
+          onChange={(e) => {
+            setName(e.target.value);
+            clearFieldError("name");
+          }}
+          placeholder="e.g. Cotton T-shirt"
+        />
+        {fieldErrors.name && (
+          <p className="mt-1 text-xs font-bold text-destructive">
+            {fieldErrors.name}
+          </p>
+        )}
+      </div>
+
+      <div>
+        <label
+          htmlFor={`${idPrefix}description`}
+          className="mb-1 block text-sm font-bold"
+        >
+          Description
+        </label>
+        <textarea
+          id={`${idPrefix}description`}
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          placeholder="Short description for the product page"
+          rows={3}
+          className="w-full rounded-[20px] border border-input bg-white px-4 py-2 text-sm text-ink outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
+        />
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label
+            htmlFor={`${idPrefix}price`}
+            className="mb-1 block text-sm font-bold"
+          >
+            Base price (Ks)
+          </label>
+          <Input
+            id={`${idPrefix}price`}
+            type="number"
+            min={0}
+            inputMode="numeric"
+            value={basePrice}
+            onChange={(e) => {
+              setBasePrice(e.target.value);
+              clearFieldError("basePrice");
+            }}
+            placeholder="e.g. 15000"
+          />
+          {fieldErrors.basePrice && (
+            <p className="mt-1 text-xs font-bold text-destructive">
+              {fieldErrors.basePrice}
+            </p>
+          )}
+        </div>
+        <div>
+          <label
+            htmlFor={`${idPrefix}category`}
+            className="mb-1 block text-sm font-bold"
+          >
+            Category
+          </label>
+          <Input
+            id={`${idPrefix}category`}
+            value={category}
+            onChange={(e) => {
+              setCategory(e.target.value);
+              clearFieldError("category");
+            }}
+            placeholder="e.g. T-shirt"
+          />
+          {fieldErrors.category && (
+            <p className="mt-1 text-xs font-bold text-destructive">
+              {fieldErrors.category}
+            </p>
+          )}
+        </div>
+      </div>
+
+      <div>
+        <span className="mb-1 block text-sm font-bold">Photo</span>
+        <div className="flex flex-wrap items-center gap-3">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            className="hidden"
+            onChange={(e) => handleImageSelect(e.target.files?.[0])}
+          />
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={uploading}
+          >
+            {uploading ? "Uploading…" : imageUrl ? "Change photo" : "Upload photo"}
+          </Button>
+          {imageUrl && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setImageUrl(null)}
+            >
+              Remove photo
+            </Button>
+          )}
+          {imageUrl && <Badge variant="accent">Photo uploaded</Badge>}
+        </div>
+        {imageUrl && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={imageUrl}
+            alt="Product photo preview"
+            className="mt-3 h-32 w-32 rounded-[20px] bg-cream object-contain p-2"
+          />
+        )}
+      </div>
+
+      <div>
+        <span className="mb-1 block text-sm font-bold">Variants</span>
+        <div className="space-y-2">
+          {variants.map((v, i) => (
+            <Fragment key={v.id ?? `new-${i}`}>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-[1fr_1fr_1fr_1fr_auto]">
+                <Input
+                  value={v.size}
+                  onChange={(e) => updateVariant(i, { size: e.target.value })}
+                  placeholder="Size (e.g. M)"
+                  aria-label={`Variant ${i + 1} size`}
+                />
+                <Input
+                  value={v.color}
+                  onChange={(e) =>
+                    updateVariant(i, { color: e.target.value })
+                  }
+                  placeholder="Color (e.g. Black)"
+                  aria-label={`Variant ${i + 1} color`}
+                />
+                <Input
+                  type="number"
+                  min={0}
+                  inputMode="numeric"
+                  value={v.stock}
+                  onChange={(e) => updateVariant(i, { stock: e.target.value })}
+                  placeholder="Stock"
+                  aria-label={`Variant ${i + 1} stock`}
+                />
+                <Input
+                  type="number"
+                  min={0}
+                  inputMode="numeric"
+                  value={v.priceOverride}
+                  onChange={(e) =>
+                    updateVariant(i, { priceOverride: e.target.value })
+                  }
+                  placeholder="Price override (Ks, optional)"
+                  aria-label={`Variant ${i + 1} price override`}
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={variants.length <= 1}
+                  onClick={() =>
+                    setVariants((rows) => rows.filter((_, j) => j !== i))
+                  }
+                >
+                  Remove
+                </Button>
+              </div>
+              {variantErrors(i).length > 0 && (
+                <p className="text-xs font-bold text-destructive">
+                  {variantErrors(i).join(" · ")}
+                </p>
+              )}
+            </Fragment>
+          ))}
+        </div>
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          className="mt-2"
+          onClick={() => setVariants((rows) => [...rows, emptyRow()])}
+        >
+          Add variant
+        </Button>
+      </div>
+
+      {error && <p className="text-sm font-bold text-destructive">{error}</p>}
+      {success && (
+        <p>
+          <Badge variant="accent">{success}</Badge>
+        </p>
+      )}
+
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="submit" disabled={submitting || uploading}>
+          {submitting ? busyLabel : submitLabel}
+        </Button>
+        {onCancel && (
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={submitting}
+            onClick={onCancel}
+          >
+            {cancelLabel}
+          </Button>
+        )}
+      </div>
+    </form>
+  );
+}

@@ -1,286 +1,313 @@
-Shoppie — DESIGN.md
+# Shoppie — DESIGN.md
+
 Design system for the Shoppie clothes shop. Follow this file when styling or
 restyling any page. It is the single source of truth for colours, fonts and
 component styles.
 
-1. The rule
-   Keep the V1 layout. Change only the tokens.
-   The shop's pages, components and flows stay exactly as they are (home list,
-   product detail, cart, checkout, order tracking, admin). What changes is the
-   look: colours, fonts, radii, and small motion — so the shop stops looking like
-   a generic AI-generated Tailwind page.
-   UI components come from shadcn/ui (§12), styled with these tokens — never
-   with shadcn's zinc defaults.
-   Design tokens are borrowed from the Scoop store
-   (https://scoop-store.framer.website/, inspected 2026-12-04). Only the
-   colours, fonts and feel are borrowed. Scoop's layout, sections, copy,
-   product names, prices and photos are NOT copied — do not rebuild "Pick a
-   flavour", "Shop the look" or any Scoop section.
-2. Colours
-   Sampled from the Scoop site (flat areas, desktop). Use these exact hex values.
-   Token
-   Hex
-   Use
-   cream
-   #F7F3EC
-   Page background, reversed text on black
-   ink
-   #17140F
-   Headings, body text, primary buttons. Warm near-black — never pure #000
-   muted
-   #6B665E
-   Secondary / muted text on cream
-   muted-on-black
-   #9C978E
-   Secondary text on black panels
-   pistachio
-   #D5E5BE
-   Pastel card / accent
-   lemon
-   #F5E7A6
-   Pastel card / accent
-   lemon-deep
-   #E4D06F
-   Strong accent panel only (sparingly)
-   blueberry
-   #C9D2F2
-   Pastel card / accent
-   strawberry
-   #F6C9CF
-   Pastel card / accent
-   apricot
-   #F7D2B8
-   Pastel card / accent
-   black-panel
-   #17140F
-   Footer / dark panels (same as ink)
-   field-on-black
-   #282521
-   Input field on black panels
-   Rules:
-   Page background is always cream, never white, never grey.
-   Cards are white or cream, never gray-100 / gray-50.
-   The five pastels are for product image panels (one pastel per product,
-   see §5) and small accents (badges, count bubble). Never use all five at once
-   in one small component.
-   No gradients anywhere — especially no purple/blue gradients. Flat colour only.
-   No default Tailwind blue (blue-500 etc.) anywhere in the UI.
-3. Fonts
-   Scoop uses one rounded geometric sans throughout (its exact font name is not
-   public). Closest free match on Google Fonts:
-   Headings / brand / prices: "Baloo 2", weight 800 — chunky, rounded,
-   extra-bold. Use for H1/H2, the shop wordmark, product names and prices.
-   Body / labels / buttons: "Nunito", weights 400 / 600 / 700 — rounded,
-   friendly, readable.
-   Burmese text: "Noto Sans Myanmar", weights 400 / 700 — Burmese glyphs
-   fall back to this automatically; put it second in every font stack.
-   Implementation (src/app/layout.tsx + src/app/globals.css, Tailwind v4):
-   Load via next/font/google: Baloo_2 (700, 800), Nunito (400, 600, 700),
-   Noto_Sans_Myanmar (400, 700). Replace Geist entirely — remove the Geist
-   import and its --font-geist-\* variables.
-   In globals.css @theme: `--font-display: "Baloo 2", "Noto Sans Myanmar",
-  sans-serif; and --font-sans: "Nunito", "Noto Sans Myanmar", sans-serif;`
-   Headings: font-display font-extrabold tracking-[-0.02em], sentence case
-   (never ALL CAPS). Body: font-sans.
-   Sizes (mobile-first, grow on desktop): H1 ~32–40px, H2 ~28–32px, product
-   name/price ~14px, small labels ~12–13px.
-4. Tailwind theme tokens
-   Values live in :root (see §12). @theme inline in src/app/globals.css
-   maps them to utilities. Do not skip the mapping — without it, classes
-   like bg-primary or text-muted-foreground do not exist. The
-   --color-cream / --color-ink aliases exist so the class names used in
-   §5–§7 (bg-cream, text-ink, bg-ink) work — do not remove them.
-   @theme inline {
-   --color-cream: var(--background);
-   --color-ink: var(--foreground);
-   --color-background: var(--background);
-   --color-foreground: var(--foreground);
-   --color-card: var(--card);
-   --color-card-foreground: var(--card-foreground);
-   --color-popover: var(--popover);
-   --color-popover-foreground: var(--popover-foreground);
-   --color-primary: var(--primary);
-   --color-primary-foreground: var(--primary-foreground);
-   --color-secondary: var(--secondary);
-   --color-secondary-foreground: var(--secondary-foreground);
-   --color-muted: var(--muted);
-   --color-muted-foreground: var(--muted-foreground);
-   --color-accent: var(--accent);
-   --color-accent-foreground: var(--accent-foreground);
-   --color-destructive: var(--destructive);
-   --color-border: var(--border);
-   --color-input: var(--input);
-   --color-ring: var(--ring);
-   --color-pistachio: var(--pistachio);
-   --color-lemon: var(--lemon);
-   --color-lemon-deep: var(--lemon-deep);
-   --color-blueberry: var(--blueberry);
-   --color-strawberry: var(--strawberry);
-   --color-apricot: var(--apricot);
-   --font-display: var(--font-baloo), var(--font-myanmar), sans-serif;
-   --font-sans: var(--font-nunito), var(--font-myanmar), sans-serif;
-   --radius-sm: calc(var(--radius) - 4px);
-   --radius-md: calc(var(--radius) - 2px);
-   --radius-lg: var(--radius);
-   --radius-xl: calc(var(--radius) + 4px);
-   }
-   Then use the utilities (bg-cream, text-ink, bg-pistachio,
-   bg-primary, font-display, …). Set `body { background:
+## 1. The rule
+
+**Keep the V1 layout. Change only the tokens.**
+
+The shop's pages, components and flows stay exactly as they are (home list,
+product detail, cart, checkout, order tracking, admin). What changes is the
+look: colours, fonts, radii, and small motion — so the shop stops looking like
+a generic AI-generated Tailwind page.
+
+UI components come from **shadcn/ui** (§12), styled with these tokens — never
+with shadcn's zinc defaults.
+
+Design tokens are borrowed from the Scoop store
+(https://scoop-store.framer.website/, inspected 2026-12-04). Only the
+**colours, fonts and feel** are borrowed. Scoop's layout, sections, copy,
+product names, prices and photos are NOT copied — do not rebuild "Pick a
+flavour", "Shop the look" or any Scoop section.
+
+## 2. Colours
+
+Sampled from the Scoop site (flat areas, desktop). Use these exact hex values.
+
+| Token | Hex | Use |
+|---|---|---|
+| cream | `#F7F3EC` | Page background, reversed text on black |
+| ink | `#17140F` | Headings, body text, primary buttons. Warm near-black — **never pure `#000`** |
+| muted | `#6B665E` | Secondary / muted text on cream |
+| muted-on-black | `#9C978E` | Secondary text on black panels |
+| pistachio | `#D5E5BE` | Pastel card / accent |
+| lemon | `#F5E7A6` | Pastel card / accent |
+| lemon-deep | `#E4D06F` | Strong accent panel only (sparingly) |
+| blueberry | `#C9D2F2` | Pastel card / accent |
+| strawberry | `#F6C9CF` | Pastel card / accent |
+| apricot | `#F7D2B8` | Pastel card / accent |
+| black-panel | `#17140F` | Footer / dark panels (same as ink) |
+| field-on-black | `#282521` | Input field on black panels |
+
+Rules:
+- Page background is always cream, never white, never grey.
+- Cards are white or cream, never `gray-100` / `gray-50`.
+- The five pastels are for **product image panels** (one pastel per product,
+  see §5) and small accents (badges, count bubble). Never use all five at once
+  in one small component.
+- No gradients anywhere — especially no purple/blue gradients. Flat colour only.
+- No default Tailwind blue (`blue-500` etc.) anywhere in the UI.
+
+## 3. Fonts
+
+Scoop uses one rounded geometric sans throughout (its exact font name is not
+public). Closest free match on Google Fonts:
+
+- **Headings / brand / prices: "Baloo 2", weight 800** — chunky, rounded,
+  extra-bold. Use for H1/H2, the shop wordmark, product names and prices.
+- **Body / labels / buttons: "Nunito", weights 400 / 600 / 700** — rounded,
+  friendly, readable.
+- **Burmese text: "Noto Sans Myanmar", weights 400 / 700** — Burmese glyphs
+  fall back to this automatically; put it second in every font stack.
+
+Implementation (`src/app/layout.tsx` + `src/app/globals.css`, Tailwind v4):
+- Load via `next/font/google`: `Baloo_2` (700, 800), `Nunito` (400, 600, 700),
+  `Noto_Sans_Myanmar` (400, 700). Replace Geist entirely — remove the Geist
+  import and its `--font-geist-*` variables.
+- In `globals.css` `@theme`: `--font-display: "Baloo 2", "Noto Sans Myanmar",
+  sans-serif;` and `--font-sans: "Nunito", "Noto Sans Myanmar", sans-serif;`
+- Headings: `font-display font-extrabold tracking-[-0.02em]`, sentence case
+  (never ALL CAPS). Body: `font-sans`.
+- Sizes (mobile-first, grow on desktop): H1 ~32–40px, H2 ~28–32px, product
+  name/price ~14px, small labels ~12–13px.
+
+## 4. Tailwind theme tokens
+
+Values live in `:root` (see §12). `@theme inline` in `src/app/globals.css`
+maps them to utilities. **Do not skip the mapping** — without it, classes
+like `bg-primary` or `text-muted-foreground` do not exist. The
+`--color-cream` / `--color-ink` aliases exist so the class names used in
+§5–§7 (`bg-cream`, `text-ink`, `bg-ink`) work — do not remove them.
+
+```css
+@theme inline {
+  --color-cream: var(--background);
+  --color-ink: var(--foreground);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-pistachio: var(--pistachio);
+  --color-lemon: var(--lemon);
+  --color-lemon-deep: var(--lemon-deep);
+  --color-blueberry: var(--blueberry);
+  --color-strawberry: var(--strawberry);
+  --color-apricot: var(--apricot);
+  --font-display: var(--font-baloo), var(--font-myanmar), sans-serif;
+  --font-sans: var(--font-nunito), var(--font-myanmar), sans-serif;
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+```
+
+Then use the utilities (`bg-cream`, `text-ink`, `bg-pistachio`,
+`bg-primary`, `font-display`, …). Set `body { background:
 var(--background); color: var(--foreground); font-family: var(--font-sans);
 }`. V1 stays light-only — do not add dark mode.
-5. Product cards (src/components/shop/ProductCard.tsx)
-   This is where the shop gets its character. Rules:
-   Image panel: portrait 4:5 (aspect-[4/5]), rounded corners 20px,
-   flat pastel background, no border, no shadow.
-   Pastel per product: assign by category, falling back to rotation by index.
-   Suggested mapping — T-shirt → lemon, Shirt → blueberry, Pants → pistachio,
-   Dress → strawberry, Kids → apricot; anything else rotates through the five.
-   Put the mapping in one small helper so every card uses the same rule.
-   Photo: the product's transparent PNG centred on the pastel panel
-   (object-contain, padding ~10%). While a product has no photo yet, show the
-   pastel panel with the product's first letter in font-display — never a
-   grey box.
-   Below the image, on one line: name left, price right, ~14px, ink,
-   name in font-display 700, price in font-display 800. Sizes/colours on
-   the next line, muted, ~13px.
-   The နမူနာ badge stays, restyled as a small cream pill with ink text
-   (drop the amber colours).
-   Hover (CSS only): lift + slight tilt — `hover:-translate-y-1
-  hover:rotate-[-1.5deg] with a transition` — playful, no colour change.
-   "Sold out" replaces the price text; keep it ink, never red.
-   No "Add to cart" button on the card. The card links to the product page.
-6. Header (src/components/shop/Header.tsx)
-   Keep the layout (brand left, nav centre, cart + login right). Restyle only:
-   Sticky, translucent cream (bg-cream/90 backdrop-blur), no hard border —
-   a soft bottom edge only.
-   Brand: lowercase bold wordmark in font-display 800.
-   Nav links: ink, small, hover underline (keep as is).
-   Cart: black pill (bg-ink text-cream rounded-full px-4 py-2) with a
-   small pistachio circular count badge when the count is > 0.
-   Log in / Log out: plain ink text link (keep as is).
-7. Buttons, pills and forms (site-wide)
-   Buttons are always pills (rounded-full). Primary: bg-ink text-cream,
-   height ~40–48px, font-sans 700. Hover: no colour change (keep black).
-   Secondary: cream/white pill with ink text and a soft border.
-   Filter / toggle pills (search + category filter in ShopHome.tsx,
-   size/color pickers in VariantPicker.tsx): inactive = cream/white pill,
-   active = black pill with cream text.
-   Inputs: rounded-xl or rounded-full, cream/white background, ink text,
-   soft border. Never a grey input on a grey page.
-   Toast (src/components/shop/Toast.tsx): black pill, cream text, small.
-   Checkout / orders / login / register pages: same cream page background,
-   cards white/cream with rounded-[20px], black primary button. Do not
-   change the flows — only the styling.
-   Admin pages: same palette (cream bg, black pill buttons), but keep them
-   plain and functional — no pastel overload in admin.
-8. Motion
-   CSS transitions only. Do not add framer-motion or any new dependency.
-   Card hover: lift + slight tilt (see §5).
-   Buttons: no colour change on hover.
-   Page/section entrances: a single gentle fade + slide-up on mount
-   (@keyframes in globals.css, ~0.4s, ease-out). No marquee, no spinners
-   as decoration, no bouncy overshoot.
-9. Product photo rules
-   Real photos only: his own flat-lay / hanger shots, or supplier photos
-   cleaned up. No Google images, no AI-generated model photos.
-   Shoot: plain light background, daylight, front-on, product fills the frame.
-   Prepare: remove the background (remove.bg / Canva / phone built-in) →
-   transparent PNG, resize to 800×1000 (4:5), compress (TinyPNG /
-   Squoosh) before upload.
-   The shop shows the PNG on its pastel panel — transparent background is
-   what makes it blend with the card.
-   One image per product (the products.image_url field). All sizes/colours
-   of that product share it. If a colour needs its own photo later, add
-   image_url to variants — do not hack it with the product image.
-10. Never do
-    No gradients, no default Tailwind blue, no grey placeholder boxes.
-    No pure black #000, no square buttons, no ALL-CAPS headings.
-    No emoji in the UI.
-    No copied Scoop copy, product names, prices, photos or "Made in Milan"
-    style claims. No fake reviews, testimonials or order numbers — only real
-    orders, real quotes, real data.
-    No lorem ipsum anywhere.
-    Do not change the layout, routes, flows or data model to match Scoop.
-    This file is a skin over the existing V1 UI, not a redesign.
-11. Apply in this order (small steps)
-    Install shadcn/ui on the laptop (§12): npx shadcn@latest init, then
-    npx shadcn@latest add button input label badge select separator dialog card.
-    Fonts in layout.tsx + theme tokens + shadcn theme variables + cream page
-    background in globals.css. Verify: npx tsc --noEmit, npm run dev,
-    home renders.
-    Header restyle (§6) using shadcn Button for the cart pill.
-    ProductCard + ShopHome filter pills (§5, §7) using shadcn Button /
-    Badge.
-    Buttons / inputs / Toast / checkout + auth pages (§7) using shadcn
-    Button / Input / Label / Select / Dialog where they fit.
-    Verify on a real phone: cream background, Baloo 2 headings, pastel
-    cards, pill buttons — then remove any remaining grey/blue leftovers.
-12. shadcn/ui
-    The shop uses shadcn/ui for standard components (buttons, inputs, badges,
-    selects, dialogs, cards). shadcn copies component code into
-    src/components/ui/ — that code is ours to restyle. The theme lives in CSS
-    variables in src/app/globals.css; every shadcn component reads them.
-    Install (on the laptop, in the shoppie folder)
-    npx shadcn@latest init
-    npx shadcn@latest add button input label badge select separator dialog card
-    Init choices: Style New York, Base color Neutral, CSS variables
-    Yes. The project already uses Tailwind v4 (@import "tailwindcss",
-    @theme) — the CLI detects it and writes the CSS-variable theme into
-    globals.css. After init, **replace the CLI's default zinc values with the
-    Scoop values below** — shadcn defaults are exactly the grey AI look this
-    file exists to avoid.
-    Theme variables (Scoop values — replace shadcn defaults)
-    :root {
-    --background: #f7f3ec; /_ cream page _/
-    --foreground: #17140f; /_ ink text _/
-    --card: #ffffff;
-    --card-foreground: #17140f;
-    --popover: #ffffff;
-    --popover-foreground: #17140f;
-    --primary: #17140f; /_ black pill button _/
-    --primary-foreground: #f7f3ec;/_ cream text on black _/
-    --secondary: #ffffff; /_ white pill button _/
-    --secondary-foreground: #17140f;
-    --muted: #efe9dd; /_ deeper cream for muted surfaces _/
-    --muted-foreground: #6b665e; /_ muted text _/
-    --accent: #d5e5be; /_ pistachio accent _/
-    --accent-foreground: #17140f;
-    --destructive: #b3261e; /_ only for delete/cancel — never for "Sold out" _/
-    --border: #e5dfd2; /_ soft warm border _/
-    --input: #e5dfd2;
-    --ring: #17140f; /_ focus ring = ink _/
-    --radius: 1.25rem; /_ 20px — cards, inputs, dialogs _/
-    }
-    (Hex values are fine — shadcn's default oklch is not required.)
-    Map every :root variable in @theme inline (see §4) — without the
-    mapping, the utilities do not exist. If you add components manually instead
-    of the CLI, install their dependencies first:
-    npm install class-variance-authority clsx tailwind-merge @radix-ui/react-slot lucide-react.
-    Radius rule
-    --radius: 1.25rem is for cards, inputs and dialogs. **Buttons stay pill
-    by adding rounded-full to the Button usage** (or to the Button
-    component's base classes) — do not set --radius to 999px, or every card
-    becomes a pill too.
-    Which components, where
-    Button — every button site-wide. variant="default" = black pill,
-    variant="secondary" = white pill. rounded-full is built into the
-    component — never add it per use, and never use a square button.
-    Input + Label — checkout, auth, admin and search forms.
-    Badge — the နမူနာ badge (cream pill, ink text) and stock/status badges.
-    Select — category filter and admin status changes.
-    Separator — dividers in checkout / order detail / admin.
-    Dialog — confirm dialogs (e.g. cancel order) instead of window.confirm.
-    Card — checkout / order / admin panels only. Not for product tiles:
-    the product card is custom (§5) — it is the shop's character, do not
-    replace it with shadcn Card.
-    Toast: keep the custom Toast.tsx for now (2.5s auto-dismiss). Migrating
-    to Sonner is optional later — do not do it in the same step as the
-    shadcn install.
-    Rules
-    After add, restyle the copied components in src/components/ui/ if
-    needed — they are plain code, not a black box. Never leave a shadcn
-    default (zinc, rounded-md) in place.
-    Fonts still come from §3 (Baloo 2 / Nunito / Noto Sans Myanmar via
-    next/font/google) — shadcn does not set fonts.
-    Do not install extra shadcn components "just in case" — add one when a
-    page actually needs it.
+
+## 5. Product cards (`src/components/shop/ProductCard.tsx`)
+
+This is where the shop gets its character. Rules:
+- Image panel: **portrait 4:5** (`aspect-[4/5]`), rounded corners **20px**,
+  flat pastel background, **no border, no shadow**.
+- Pastel per product: assign by category, falling back to rotation by index.
+  Suggested mapping — T-shirt → lemon, Shirt → blueberry, Pants → pistachio,
+  Dress → strawberry, Kids → apricot; anything else rotates through the five.
+  Put the mapping in one small helper so every card uses the same rule.
+- Photo: the product's transparent PNG centred on the pastel panel
+  (`object-contain`, padding ~10%). While a product has no photo yet, show the
+  pastel panel with the product's first letter in `font-display` — never a
+  grey box.
+- Below the image, on **one line: name left, price right**, ~14px, ink,
+  name in `font-display` 700, price in `font-display` 800. Sizes/colours on
+  the next line, muted, ~13px.
+- The နမူနာ badge stays, restyled as a small cream pill with ink text
+  (drop the amber colours).
+- Hover (CSS only): lift + slight tilt — `hover:-translate-y-1
+  hover:rotate-[-1.5deg]` with a `transition` — playful, no colour change.
+- "Sold out" replaces the price text; keep it ink, never red.
+- No "Add to cart" button on the card. The card links to the product page.
+
+## 6. Header (`src/components/shop/Header.tsx`)
+
+Keep the layout (brand left, nav centre, cart + login right). Restyle only:
+- Sticky, translucent cream (`bg-cream/90 backdrop-blur`), no hard border —
+  a soft bottom edge only.
+- Brand: lowercase bold wordmark in `font-display` 800.
+- Nav links: ink, small, hover underline (keep as is).
+- Cart: **black pill** (`bg-ink text-cream rounded-full px-4 py-2`) with a
+  small **pistachio circular count badge** when the count is > 0.
+- Log in / Log out: plain ink text link (keep as is).
+
+## 7. Buttons, pills and forms (site-wide)
+
+- **Buttons are always pills** (`rounded-full`). Primary: `bg-ink text-cream`,
+  height ~40–48px, `font-sans` 700. Hover: no colour change (keep black).
+- Secondary: cream/white pill with ink text and a soft border.
+- Filter / toggle pills (search + category filter in `ShopHome.tsx`,
+  size/color pickers in `VariantPicker.tsx`): inactive = cream/white pill,
+  active = **black pill with cream text**.
+- Inputs: rounded-xl or rounded-full, cream/white background, ink text,
+  soft border. Never a grey input on a grey page.
+- Toast (`src/components/shop/Toast.tsx`): black pill, cream text, small.
+- Checkout / orders / login / register pages: same cream page background,
+  cards white/cream with `rounded-[20px]`, black primary button. Do not
+  change the flows — only the styling.
+- Admin pages: same palette (cream bg, black pill buttons), but keep them
+  plain and functional — no pastel overload in admin.
+
+## 8. Motion
+
+CSS transitions only. **Do not add framer-motion or any new dependency.**
+- Card hover: lift + slight tilt (see §5).
+- Buttons: no colour change on hover.
+- Page/section entrances: a single gentle fade + slide-up on mount
+  (`@keyframes` in `globals.css`, ~0.4s, ease-out). No marquee, no spinners
+  as decoration, no bouncy overshoot.
+
+## 9. Product photo rules
+
+- Real photos only: his own flat-lay / hanger shots, or supplier photos
+  cleaned up. **No Google images, no AI-generated model photos.**
+- Shoot: plain light background, daylight, front-on, product fills the frame.
+- Prepare: remove the background (remove.bg / Canva / phone built-in) →
+  **transparent PNG**, resize to **800×1000 (4:5)**, compress (TinyPNG /
+  Squoosh) before upload.
+- The shop shows the PNG on its pastel panel — transparent background is
+  what makes it blend with the card.
+- One image per product (the `products.image_url` field). All sizes/colours
+  of that product share it. If a colour needs its own photo later, add
+  `image_url` to `variants` — do not hack it with the product image.
+
+## 10. Never do
+
+- No gradients, no default Tailwind blue, no grey placeholder boxes.
+- No pure black `#000`, no square buttons, no ALL-CAPS headings.
+- No emoji in the UI.
+- No copied Scoop copy, product names, prices, photos or "Made in Milan"
+  style claims. No fake reviews, testimonials or order numbers — only real
+  orders, real quotes, real data.
+- No lorem ipsum anywhere.
+- Do not change the layout, routes, flows or data model to match Scoop.
+  This file is a skin over the existing V1 UI, not a redesign.
+
+## 11. Apply in this order (small steps)
+
+0. Install shadcn/ui on the laptop (§12): `npx shadcn@latest init`, then
+   `npx shadcn@latest add button input label badge select separator dialog card`.
+1. Fonts in `layout.tsx` + theme tokens + shadcn theme variables + cream page
+   background in `globals.css`. Verify: `npx tsc --noEmit`, `npm run dev`,
+   home renders.
+2. Header restyle (§6) using shadcn `Button` for the cart pill.
+3. ProductCard + ShopHome filter pills (§5, §7) using shadcn `Button` /
+   `Badge`.
+4. Buttons / inputs / Toast / checkout + auth pages (§7) using shadcn
+   `Button` / `Input` / `Label` / `Select` / `Dialog` where they fit.
+5. Verify on a real phone: cream background, Baloo 2 headings, pastel
+   cards, pill buttons — then remove any remaining grey/blue leftovers.
+
+## 12. shadcn/ui
+
+The shop uses **shadcn/ui** for standard components (buttons, inputs, badges,
+selects, dialogs, cards). shadcn copies component code into
+`src/components/ui/` — that code is ours to restyle. The theme lives in CSS
+variables in `src/app/globals.css`; every shadcn component reads them.
+
+### Install (on the laptop, in the shoppie folder)
+
+```bash
+npx shadcn@latest init
+npx shadcn@latest add button input label badge select separator dialog card
+```
+
+Init choices: Style **New York**, Base color **Neutral**, CSS variables
+**Yes**. The project already uses Tailwind v4 (`@import "tailwindcss"`,
+`@theme`) — the CLI detects it and writes the CSS-variable theme into
+`globals.css`. After init, **replace the CLI's default zinc values with the
+Scoop values below** — shadcn defaults are exactly the grey AI look this
+file exists to avoid.
+
+### Theme variables (Scoop values — replace shadcn defaults)
+
+```css
+:root {
+  --background: #f7f3ec;        /* cream page */
+  --foreground: #17140f;        /* ink text */
+  --card: #ffffff;
+  --card-foreground: #17140f;
+  --popover: #ffffff;
+  --popover-foreground: #17140f;
+  --primary: #17140f;           /* black pill button */
+  --primary-foreground: #f7f3ec;/* cream text on black */
+  --secondary: #ffffff;         /* white pill button */
+  --secondary-foreground: #17140f;
+  --muted: #efe9dd;             /* deeper cream for muted surfaces */
+  --muted-foreground: #6b665e;  /* muted text */
+  --accent: #d5e5be;            /* pistachio accent */
+  --accent-foreground: #17140f;
+  --destructive: #b3261e;       /* only for delete/cancel — never for "Sold out" */
+  --border: #e5dfd2;            /* soft warm border */
+  --input: #e5dfd2;
+  --ring: #17140f;              /* focus ring = ink */
+  --radius: 1.25rem;            /* 20px — cards, inputs, dialogs */
+}
+```
+
+(Hex values are fine — shadcn's default oklch is not required.)
+
+Map every `:root` variable in `@theme inline` (see §4) — without the
+mapping, the utilities do not exist. If you add components manually instead
+of the CLI, install their dependencies first:
+`npm install class-variance-authority clsx tailwind-merge @radix-ui/react-slot lucide-react`.
+
+### Radius rule
+
+`--radius: 1.25rem` is for cards, inputs and dialogs. **Buttons stay pill
+by adding `rounded-full` to the `Button` usage** (or to the `Button`
+component's base classes) — do not set `--radius` to 999px, or every card
+becomes a pill too.
+
+### Which components, where
+
+- `Button` — every button site-wide. `variant="default"` = black pill,
+  `variant="secondary"` = white pill. `rounded-full` is built into the
+  component — never add it per use, and never use a square button.
+- `Input` + `Label` — checkout, auth, admin and search forms.
+- `Badge` — the နမူနာ badge (cream pill, ink text) and stock/status badges.
+- `Select` — category filter and admin status changes.
+- `Separator` — dividers in checkout / order detail / admin.
+- `Dialog` — confirm dialogs (e.g. cancel order) instead of `window.confirm`.
+- `Card` — checkout / order / admin panels only. **Not** for product tiles:
+  the product card is custom (§5) — it is the shop's character, do not
+  replace it with shadcn `Card`.
+- Toast: keep the custom `Toast.tsx` for now (2.5s auto-dismiss). Migrating
+  to Sonner is optional later — do not do it in the same step as the
+  shadcn install.
+
+### Rules
+
+- After `add`, restyle the copied components in `src/components/ui/` if
+  needed — they are plain code, not a black box. Never leave a shadcn
+  default (zinc, `rounded-md`) in place.
+- Fonts still come from §3 (Baloo 2 / Nunito / Noto Sans Myanmar via
+  `next/font/google`) — shadcn does not set fonts.
+- Do not install extra shadcn components "just in case" — add one when a
+  page actually needs it.
