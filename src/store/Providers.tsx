@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Provider } from "react-redux";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { store } from "./store";
-import { addToCart, type CartItem } from "./cartSlice";
+import { addToCart, setDeliveryZone, type CartItem } from "./cartSlice";
 
 const CART_STORAGE_KEY = "shoppie:cart:v1";
 
@@ -27,16 +27,29 @@ export function Providers({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(() => new QueryClient());
 
   // Load the saved cart once on mount, then save on every change.
+  // Stored shape is { items, deliveryZone }; the old shape (a bare
+  // items array) still hydrates — it just has no zone yet.
   useEffect(() => {
     try {
       const raw = localStorage.getItem(CART_STORAGE_KEY);
       if (raw) {
-        const items: unknown = JSON.parse(raw);
+        const saved: unknown = JSON.parse(raw);
+        const items: unknown = Array.isArray(saved)
+          ? saved
+          : (saved as { items?: unknown } | null)?.items;
         if (Array.isArray(items) && items.length > 0) {
           // Hydrate through the store directly: one addToCart per item.
           for (const item of items) {
             if (isCartItem(item)) store.dispatch(addToCart(item));
           }
+        }
+        const zone = !Array.isArray(saved) &&
+          saved !== null &&
+          typeof saved === "object"
+          ? (saved as { deliveryZone?: unknown }).deliveryZone
+          : null;
+        if (typeof zone === "string" && zone !== "") {
+          store.dispatch(setDeliveryZone(zone));
         }
       }
     } catch {
@@ -46,7 +59,10 @@ export function Providers({ children }: { children: React.ReactNode }) {
       try {
         localStorage.setItem(
           CART_STORAGE_KEY,
-          JSON.stringify(store.getState().cart.items),
+          JSON.stringify({
+            items: store.getState().cart.items,
+            deliveryZone: store.getState().cart.deliveryZone,
+          }),
         );
       } catch {
         // Storage full/blocked — the cart still works in memory.

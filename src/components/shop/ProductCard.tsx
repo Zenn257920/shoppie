@@ -28,7 +28,7 @@ export function ProductCard({ product, index = 0 }: { product: ProductWithVarian
       href={`/products/${product.id}`}
       className="block transition-transform duration-200 hover:-translate-y-1 hover:rotate-[-1.5deg]"
     >
-      <div className={`flex aspect-[4/5] items-center justify-center overflow-hidden rounded-[20px] ${productPastel(product.category, index)}`}>
+      <div className={`flex aspect-square items-center justify-center overflow-hidden rounded-[20px] ${productPastel(product.category, index)}`}>
         {product.imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -40,16 +40,28 @@ export function ProductCard({ product, index = 0 }: { product: ProductWithVarian
           <span className="font-display text-6xl font-extrabold text-ink/40">{product.name.charAt(0)}</span>
         )}
       </div>
-      <div className="pt-3">
-        {/* Mobile: the card is ~156px wide, so the name truncates with an
-            ellipsis and the price stays on the same line (no wrap, no
-            overflow). Desktop keeps the same one-line layout. */}
-        <div className="flex items-start justify-between gap-2 text-sm text-ink">
-          <h3 title={product.name} className="min-w-0 flex-1 truncate font-display font-bold leading-tight">{product.name}</h3>
-          <span className="max-w-[60%] shrink-0 truncate whitespace-nowrap font-display font-extrabold" aria-label={soldOut ? "Sold out" : price} title={soldOut ? "Sold out" : price}>
-            {soldOut ? "Sold out" : product.minPrice === product.maxPrice ? price : <><span className="sm:hidden">From {formatKs(product.minPrice)}</span><span className="hidden sm:inline">{price}</span></>}
-          </span>
-        </div>
+      {/* Name and price stack under the image (DESIGN.md §5): the name
+          gets its own line so it reads clearly on a narrow card, and
+          the price gets its own bold line instead of fighting the name
+          for the same row. */}
+      <div className="pt-2">
+        <h3 title={product.name} className="truncate font-display text-sm font-bold leading-tight text-ink">{product.name}</h3>
+        <p
+          className="mt-0.5 font-display text-sm font-extrabold leading-tight text-ink"
+          aria-label={soldOut ? "Sold out" : price}
+          title={soldOut ? "Sold out" : price}
+        >
+          {soldOut
+            ? "Sold out"
+            : product.minPrice === product.maxPrice
+              ? price
+              : (
+                <>
+                  <span className="sm:hidden">From {formatKs(product.minPrice)}</span>
+                  <span className="hidden sm:inline">{price}</span>
+                </>
+              )}
+        </p>
         {/* Sizes/colours truncate with an ellipsis; the နမူနာ badge is
             a separate flex item with a gap, so it never touches the
             text or wraps onto a second line (it used to sit inside

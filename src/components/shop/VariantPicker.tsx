@@ -14,10 +14,21 @@ import {
 import { addToCart } from "@/store/cartSlice";
 import { showErrorToast, showToast } from "@/store/uiSlice";
 import { Button } from "@/components/ui/button";
+import { SizeGuide } from "@/components/shop/SizeGuide";
 
 /**
  * Size / color picker + quantity + Add to Cart on the product page.
- * Only in-stock combinations are selectable.
+ *
+ * Colours are ALWAYS visible (before a size is picked too). Once a size
+ * is picked, each colour shows its state for that size — three states
+ * that must never be confused:
+ *   - made + in stock: enabled, "{color} ({stock} left)"
+ *   - made but stock 0: disabled, "{color} · Out of stock"
+ *   - not made in this size at all: disabled, "{color} · Not in this size"
+ * Picking a size that makes the current colour invalid clears the
+ * colour, and Add to cart stays disabled until a valid (in-stock)
+ * variant is picked. A size with no in-stock variant at all is
+ * disabled, as before.
  *
  * Selected size / color = black pill (DESIGN.md §13); the quantity
  * minus button is disabled at 1.
@@ -39,19 +50,21 @@ export function VariantPicker({
     () => [...new Set(product.variants.map((v) => v.size))],
     [product],
   );
+  const colors = useMemo(
+    () => [...new Set(product.variants.map((v) => v.color))],
+    [product],
+  );
   const [size, setSize] = useState<string | null>(null);
   const [color, setColor] = useState<string | null>(null);
   const [quantity, setQuantity] = useState(1);
 
-  const colorsForSize = useMemo(() => {
-    if (!size) return [];
-    return product.variants.filter((v) => v.size === size && v.stock > 0);
-  }, [product, size]);
+  /** The variant for one size+colour, or undefined when not made. */
+  function variantFor(s: string, c: string): VariantRow | undefined {
+    return product.variants.find((v) => v.size === s && v.color === c);
+  }
 
   const selected =
-    size && color
-      ? product.variants.find((v) => v.size === size && v.color === color)
-      : undefined;
+    size && color ? variantFor(size, color) : undefined;
 
   // Report the picked variant upward (the product page's main image
   // follows it). The parent passes a stable callback, so this runs
@@ -61,6 +74,17 @@ export function VariantPicker({
   }, [selected, onSelectionChange]);
 
   const price = selected ? variantPrice(product, selected) : product.minPrice;
+
+  /** Pick a size. A colour that is not purchasable in the new size
+   * (not made, or out of stock) is cleared — Add to cart stays
+   * disabled until a valid variant is picked again. */
+  function handleSizePick(nextSize: string) {
+    setSize(nextSize);
+    if (color) {
+      const v = variantFor(nextSize, color);
+      if (!v || v.stock <= 0) setColor(null);
+    }
+  }
 
   function handleAdd() {
     // Buying needs an account — a guest tapping Add to cart gets an
@@ -93,7 +117,13 @@ export function VariantPicker({
   return (
     <div className="mt-6 space-y-4">
       <div>
-        <p className="mb-2 text-sm font-medium">Size</p>
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <p className="text-sm font-medium">Size</p>
+          {/* No measurement data exists in the repo yet, so the guide
+              opens with an honest "not set yet" state (see SizeGuide)
+              instead of invented numbers. */}
+          <SizeGuide />
+        </div>
         <div className="flex flex-wrap gap-2">
           {sizes.map((s) => {
             const inStock = product.variants.some(
@@ -107,10 +137,7 @@ export function VariantPicker({
                 variant={size === s ? "default" : "secondary"}
                 disabled={!inStock}
                 aria-pressed={size === s}
-                onClick={() => {
-                  setSize(s);
-                  setColor(null);
-                }}
+                onClick={() => handleSizePick(s)}
               >
                 {s}
               </Button>
@@ -119,25 +146,48 @@ export function VariantPicker({
         </div>
       </div>
 
-      {size && (
-        <div>
-          <p className="mb-2 text-sm font-medium">Color</p>
-          <div className="flex flex-wrap gap-2">
-            {colorsForSize.map((v) => (
+      <div>
+        <p className="mb-2 text-sm font-medium">Color</p>
+        <div className="flex flex-wrap gap-2">
+          {colors.map((c) => {
+            // Before a size is picked, every colour is simply
+            // available to pick. After one is picked, each colour
+            // shows what it is for THAT size.
+            const v = size ? variantFor(size, c) : undefined;
+            const outOfStock = !!size && !!v && v.stock <= 0;
+            const notMade = !!size && !v;
+            const disabled = outOfStock || notMade;
+            const label = !size
+              ? c
+              : outOfStock
+                ? `${c} · Out of stock`
+                : notMade
+                  ? `${c} · Not in this size`
+                  : `${c} (${v!.stock} left)`;
+            return (
               <Button
-                key={v.color}
+                key={c}
                 type="button"
                 size="sm"
-                variant={color === v.color ? "default" : "secondary"}
-                aria-pressed={color === v.color}
-                onClick={() => setColor(v.color)}
+                variant={color === c ? "default" : "secondary"}
+                disabled={disabled}
+                aria-pressed={color === c}
+                aria-disabled={disabled}
+                title={
+                  outOfStock
+                    ? `${c} is out of stock in size ${size}`
+                    : notMade
+                      ? `${c} is not made in size ${size}`
+                      : undefined
+                }
+                onClick={() => setColor(c)}
               >
-                {v.color} ({v.stock} left)
+                {label}
               </Button>
-            ))}
-          </div>
+            );
+          })}
         </div>
-      )}
+      </div>
 
       <div className="flex flex-wrap items-center gap-4">
         <div className="flex items-center gap-2">

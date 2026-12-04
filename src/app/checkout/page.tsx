@@ -7,27 +7,34 @@ import { useDispatch, useSelector } from "react-redux";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSession } from "@/lib/auth-client";
 import {
-  DELIVERY_FEE_KYATS,
   AVAILABLE_PAYMENT_METHODS,
   PAYMENT_METHODS,
   PAYMENT_METHOD_LABELS,
   PAYMENT_PROOF_REQUIRED,
   type PaymentMethod,
 } from "@/lib/constants";
+import {
+  OTHER_AREA_ID,
+  getDeliveryZone,
+} from "@/lib/delivery-zones";
 import { formatKs } from "@/lib/utils";
 import { checkoutSchema } from "@/lib/checkout-schema";
 import {
   DeliveryInfo,
   PrepaidPaymentExplainer,
 } from "@/components/shop/DeliveryPaymentInfo";
+import { DeliveryZoneSelect } from "@/components/shop/DeliveryZoneSelect";
 import { showErrorToast, showToast } from "@/store/uiSlice";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { pastels } from "@/components/shop/ProductCard";
 import {
   clearCart,
   selectCartItems,
   selectCartTotal,
+  selectDeliveryZone,
+  setDeliveryZone,
 } from "@/store/cartSlice";
 
 /** The empty-cart state — also the first paint before the cart hydrates
@@ -113,7 +120,24 @@ export default function CheckoutPage() {
   }
 
   const needsProof = PAYMENT_PROOF_REQUIRED.includes(paymentMethod);
-  const total = subtotal + DELIVERY_FEE_KYATS;
+  // Delivery zone: picked in the cart or here — the choice lives in
+  // the cart state, so both pages share it. The fee is 5,000 Ks per
+  // order from the zone config (never per item); with no zone picked
+  // the fee is unknown, so the total below never shows "Free" or
+  // "0 Ks" — it says the fee is not included yet.
+  const savedZoneId = useSelector(selectDeliveryZone);
+  const [zoneId, setZoneId] = useState<string | null>(savedZoneId);
+  const zone = getDeliveryZone(zoneId);
+  const isOtherArea = zoneId === OTHER_AREA_ID;
+  const deliverable = zone !== null;
+  const deliveryFee = zone ? zone.feeKyats : 0;
+  const total = subtotal + deliveryFee;
+
+  function handleZoneChange(value: string) {
+    setZoneId(value);
+    dispatch(setDeliveryZone(value));
+    clearFieldError("deliveryZone");
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -132,6 +156,7 @@ export default function CheckoutPage() {
       name,
       phone,
       deliveryAddress: address,
+      deliveryZone: zoneId ?? "",
       paymentMethod,
       proofUrl: proofFile?.name ?? null,
     });
@@ -166,6 +191,7 @@ export default function CheckoutPage() {
           customerName: parsed.data.name,
           customerPhone: parsed.data.phone,
           deliveryAddress: parsed.data.deliveryAddress,
+          deliveryZone: parsed.data.deliveryZone,
           paymentMethod: parsed.data.paymentMethod,
           paymentProofUrl,
           items: items.map((i) => ({
@@ -236,6 +262,94 @@ export default function CheckoutPage() {
         <DeliveryInfo />
       </div>
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
+        {/* Order summary — visible BEFORE the payment method is chosen:
+            every item with its thumbnail, name, size/color, quantity
+            and price, plus the delivery zone + fee and the total. The
+            summary reads the live cart, so editing the cart and coming
+            back updates it (and the total) automatically. */}
+        <section
+          aria-label="Order summary"
+          className="rounded-[20px] border border-ink/10 bg-white p-4"
+        >
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2 className="font-display text-lg font-extrabold tracking-[-0.02em]">
+              Order summary
+            </h2>
+            <Link href="/cart" className="text-sm font-bold underline">
+              Edit cart
+            </Link>
+          </div>
+          <ul className="space-y-3">
+            {items.map((item, index) => (
+              <li key={item.variantId} className="flex items-center gap-3">
+                <div
+                  className={`flex h-14 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl font-display text-xl font-extrabold text-ink/40 ${pastels[index % pastels.length]}`}
+                >
+                  {item.imageUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={item.imageUrl}
+                      alt={item.productName}
+                      className="h-full w-full object-contain p-1"
+                    />
+                  ) : (
+                    item.productName.charAt(0)
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-bold">{item.productName}</p>
+                  <p className="text-sm text-muted-foreground">
+                    {item.size} · {item.color} · {formatKs(item.price)} each
+                    × {item.quantity}
+                  </p>
+                </div>
+                <p className="shrink-0 font-display font-extrabold">
+                  {formatKs(item.price * item.quantity)}
+                </p>
+              </li>
+            ))}
+          </ul>
+          {/* The delivery zone lives here because the fee and total
+              below depend on it. The choice is kept in the cart state,
+              so the cart page shows the same zone. */}
+          <div className="mt-4 border-t border-ink/10 pt-3">
+            <DeliveryZoneSelect value={zoneId} onChange={handleZoneChange} />
+            {fieldErrors.deliveryZone && (
+              <p className="mt-1 text-xs font-bold text-destructive">
+                {fieldErrors.deliveryZone}
+              </p>
+            )}
+          </div>
+          <div className="mt-3 space-y-1 text-sm">
+            <p className="flex justify-between">
+              <span>Items ({items.length})</span>
+              <span>{formatKs(subtotal)}</span>
+            </p>
+            <p className="flex justify-between">
+              <span>Delivery</span>
+              <span>
+                {zone
+                  ? formatKs(deliveryFee)
+                  : isOtherArea
+                    ? "မပို့ဆောင်နိုင်ပါ"
+                    : "ပို့မည့်ဒေသ ရွေးပါ"}
+              </span>
+            </p>
+            <p className="flex justify-between border-t border-ink/10 pt-2 font-bold">
+              <span>Total</span>
+              <span>
+                {deliverable
+                  ? formatKs(total)
+                  : `${formatKs(subtotal)} (ပို့ခ မပါ)`}
+              </span>
+            </p>
+          </div>
+          {isOtherArea && (
+            <p className="mt-2 text-sm font-bold text-destructive">
+              ဤဒေသသို့ လောလောဆယ် မပို့ဆောင်နိုင်သေးပါ။
+            </p>
+          )}
+        </section>
         <div>
           <label htmlFor="checkout-name" className="mb-1 block text-sm font-medium">Name</label>
           <Input
@@ -291,8 +405,13 @@ export default function CheckoutPage() {
             </p>
           )}
         </div>
-        <div>
-          <p className="mb-2 text-sm font-medium">Payment method</p>
+        {/* The payment method is hidden for an undeliverable area —
+            the order cannot be placed and no transfer instructions are
+            shown there. The method radios come after the order summary
+            so the buyer reviews the order first. */}
+        {!isOtherArea && (
+          <div>
+            <p className="mb-2 text-sm font-medium">Payment method</p>
           <div className="flex flex-wrap gap-2">
             {PAYMENT_METHODS.map((m) => (
               <label
@@ -322,13 +441,16 @@ export default function CheckoutPage() {
               Cash on Delivery — ပစ္စည်းရောက်မှ ငွေပေးချေပါ။
             </p>
           )}
-        </div>
-        {needsProof && (
+          </div>
+        )}
+        {needsProof && deliverable && (
           <div>
             {/* The transfer steps, in order, before the buyer transfers:
                 amount + recipient + screenshot step + verification time
                 + refund rule (the last two are not set yet — the
-                component says so). */}
+                component says so). The amount includes the delivery
+                fee, because the buyer sees the fee-inclusive total in
+                the summary above first. */}
             <PrepaidPaymentExplainer
               method={paymentMethod as "kbzpay" | "wavepay"}
               total={total}
@@ -356,35 +478,26 @@ export default function CheckoutPage() {
             </p>
           </div>
         )}
-        <div className="space-y-1 rounded-[20px] border border-ink/10 bg-white p-4">
-          <p className="flex justify-between">
-            <span>Items ({items.length})</span>
-            <span>{formatKs(subtotal)}</span>
+        {needsProof && !deliverable && (
+          <p className="text-sm text-muted-foreground">
+            ငွေလွှဲအချက်အလက်ကို ပို့မည့်ဒေသ ရွေးပြီးမှ ပြပါမည် — လွှဲရမည့်
+            ပမာဏတွင် ပို့ခ ပါဝင်ပါသည်။
           </p>
-          <p className="flex justify-between">
-            <span>Delivery</span>
-            <span>
-              {DELIVERY_FEE_KYATS === 0
-                ? "Free"
-                : formatKs(DELIVERY_FEE_KYATS)}
-            </span>
-          </p>
-          <p className="flex justify-between border-t pt-2 font-bold">
-            <span>Total</span>
-            <span>{formatKs(total)}</span>
-          </p>
-        </div>
+        )}
         {error && <p className="text-sm font-bold text-destructive">{error}</p>}
-        <Button type="submit" size="lg" className="w-full" disabled={placing}>
-          {placing ? "Placing order…" : `Place order — ${formatKs(total)}`}
-        </Button>
         <Button
-          type="button"
-          variant="ghost"
+          type="submit"
+          size="lg"
           className="w-full"
-          onClick={() => router.push("/cart")}
+          disabled={placing || !deliverable}
         >
-          Back to cart
+          {placing
+            ? "Placing order…"
+            : deliverable
+              ? `Place order — ${formatKs(total)}`
+              : isOtherArea
+                ? "Not deliverable to this area"
+                : "Choose a delivery area"}
         </Button>
       </form>
     </div>

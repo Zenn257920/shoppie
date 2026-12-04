@@ -1,6 +1,12 @@
 import { formatKs } from "@/lib/utils";
 import {
-  DELIVERY_FEE_KYATS,
+  DELIVERY_FEE_PER_ORDER_KYATS,
+  OTHER_CITIES_ETA,
+  OTHER_MAJOR_CITIES,
+  YANGON_CITY_ETA,
+  YANGON_CITY_TOWNSHIPS,
+} from "@/lib/delivery-zones";
+import {
   MAX_PROOF_FILE_MB,
   PAYMENT_METHOD_LABELS,
   WALLET_PAYMENT_PHONE,
@@ -10,12 +16,12 @@ import {
 
 /**
  * Delivery + payment explainer, shown BEFORE any money moves (cart
- * summary + checkout). Only confirmed settings are stated as fact —
- * delivery areas, fee policy, delivery time, verification time and
- * the refund rule are NOT decided yet, so each is marked
- * "မသတ်မှတ်ရသေးပါ" (not set yet) instead of a made-up number
- * (DESIGN.md §18). When Kaung decides a value, put it in
- * src/lib/constants.ts and this component picks it up.
+ * summary + checkout). The delivery values are CONFIRMED (Kaung,
+ * 2026-12-04) and come from src/lib/delivery-zones.ts — the single
+ * place to edit them: 5,000 Ks per order, Yangon city (33 YCDC
+ * townships) within 2 days of confirmation, the other 8 major cities
+ * within 1 week. Verification time and the refund rule are still NOT
+ * decided, so those stay "မသတ်မှတ်ရသေးပါ" (DESIGN.md §18/§19).
  *
  * Language: Burmese — this is explanatory text for Myanmar buyers.
  * Method names (KBZPay / WavePay / COD) stay as-is.
@@ -29,34 +35,31 @@ export function DeliveryInfo() {
       <h2 className="font-display text-base font-extrabold tracking-[-0.02em]">
         ပို့ဆောင်မှု
       </h2>
+      <p className="mt-2 text-muted-foreground">
+        ပို့ဆောင်နိုင်တဲ့ ဒေသ — ရန်ကုန်မြို့တွင်း (
+        {YANGON_CITY_TOWNSHIPS.length} မြို့နယ်) ·{" "}
+        {OTHER_MAJOR_CITIES.map((c) => c.name).join(" · ")}
+      </p>
       <ul className="mt-2 space-y-1 text-muted-foreground">
-        <li className="flex justify-between gap-2">
-          <span>ပို့ဆောင်နိုင်တဲ့ ဒေသ</span>
-          <span className="shrink-0 font-bold text-ink">
-            မသတ်မှတ်ရသေးပါ
-          </span>
-        </li>
         <li className="flex justify-between gap-2">
           <span>ပို့ခ</span>
           <span className="shrink-0 font-bold text-ink">
-            {DELIVERY_FEE_KYATS === 0
-              ? "မသတ်မှတ်ရသေးပါ"
-              : formatKs(DELIVERY_FEE_KYATS)}
+            တစ်အော်ဒါ {formatKs(DELIVERY_FEE_PER_ORDER_KYATS)}
           </span>
         </li>
         <li className="flex justify-between gap-2">
-          <span>ကြာချိန်</span>
+          <span>ကြာချိန် — ရန်ကုန်မြို့တွင်း</span>
           <span className="shrink-0 font-bold text-ink">
-            မသတ်မှတ်ရသေးပါ
+            {YANGON_CITY_ETA}
+          </span>
+        </li>
+        <li className="flex justify-between gap-2">
+          <span>ကြာချိန် — အခြားမြို့ကြီးများ</span>
+          <span className="shrink-0 font-bold text-ink">
+            {OTHER_CITIES_ETA}
           </span>
         </li>
       </ul>
-      {DELIVERY_FEE_KYATS === 0 && (
-        <p className="mt-2 text-xs text-muted-foreground">
-          လက်ရှိအော်ဒါတွင် ပို့ခ ၀ ကျပ် ပေါင်းထားပါသည် — စုစုပေါင်းမှာ
-          ပစ္စည်းဖိုးသာ ပါဝင်သည်။
-        </p>
-      )}
       <p className="mt-2 text-xs text-muted-foreground">
         အော်ဒါတင်ပြီးနောက် ဆိုင်က အတည်ပြုပေးပါမည်။
       </p>

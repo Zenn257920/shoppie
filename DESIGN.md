@@ -126,8 +126,13 @@ var(--background); color: var(--foreground); font-family: var(--font-sans);
 ## 5. Product cards (`src/components/shop/ProductCard.tsx`)
 
 This is where the shop gets its character. Rules:
-- Image panel: **portrait 4:5** (`aspect-[4/5]`), rounded corners **20px**,
-  flat pastel background, **no border, no shadow**.
+- Image panel: **square** (`aspect-square`), rounded corners **20px**,
+  flat pastel background, **no border, no shadow**. (Changed
+  2026-12-04 from portrait 4:5 — with the compact hero the first
+  product's name + price must be visible without scrolling on a 390px
+  phone, and the square panel is what makes that fit. Photos are still
+  prepared 800×1000 per §9; they are `object-contain`, so a 4:5 PNG
+  sits centred on the square panel with pastel showing at the sides.)
 - Pastel per product: assign by category, falling back to rotation by index.
   Suggested mapping — T-shirt → lemon, Shirt → blueberry, Pants → pistachio,
   Dress → strawberry, Kids → apricot; anything else rotates through the five.
@@ -136,9 +141,12 @@ This is where the shop gets its character. Rules:
   (`object-contain`, padding ~10%). While a product has no photo yet, show the
   pastel panel with the product's first letter in `font-display` — never a
   grey box.
-- Below the image, on **one line: name left, price right**, ~14px, ink,
-  name in `font-display` 700, price in `font-display` 800. Sizes/colours on
-  the next line, muted, ~13px.
+- Below the image, **stacked: the name on its own line** (truncates with
+  an ellipsis, ~14px, ink, `font-display` 700) **and the price on its
+  own bold line below it** (`font-display` 800). Sizes/colours on the
+  next line, muted, ~13px. (Changed 2026-12-04 from name-left/price-
+  right on one line — on a ~156px mobile card the two fought for the
+  same row and the price was hard to read.)
 - The နမူနာ badge stays, restyled as a small cream pill with ink text
   (drop the amber colours).
 - Hover (CSS only): lift + slight tilt — `hover:-translate-y-1
@@ -338,12 +346,15 @@ busy label while disabled (`disabled:opacity-50` comes from the Button).
 
 ### Shop storefront
 
-The home page opens with a small hero strip (pastel panel, wordmark,
-one original tagline line, "Shop now" anchor to `#products`) and a
-"New arrivals" / "ပစ္စည်းအသစ်များ" heading above the grid — so the shop
-reads as a shop, not a dashboard. No Scoop-style sections, no copied
-copy. Product detail uses the same category pastel as the card
-(`productPastel` from `ProductCard.tsx`).
+The home page opens with a compact hero strip (lemon panel, one line
+about the shop, ONE "Browse products" CTA scrolling to `#products`) —
+short enough that the first product's name + price are visible without
+scrolling on a 390px phone. The wordmark already lives in the header,
+so the hero does not repeat it. A "New arrivals" / "ပစ္စည်းအသစ်များ"
+heading sits above the grid — so the shop reads as a shop, not a
+dashboard. No Scoop-style sections, no copied copy. Product detail
+uses the same category pastel as the card (`productPastel` from
+`ProductCard.tsx`).
 
 ### Cart
 
@@ -398,9 +409,9 @@ widen it. Desktop stays exactly as it was.
 - **Category pills:** one horizontally scrolling row on mobile
   (`flex-nowrap overflow-x-auto`, hidden scrollbar) — never wrapped
   into a tall block, never page overflow. Desktop wraps.
-- **Product cards:** 2 columns on mobile (`gap-3`), name truncates
-  with an ellipsis and the price stays on the same line
-  (`whitespace-nowrap`); the pastel panel keeps `aspect-[4/5]`.
+- **Product cards:** 2 columns on mobile (`gap-3`), the pastel panel is
+  square (`aspect-square`); the name gets its own line (truncates with
+  an ellipsis) and the price its own bold line below it (see §5).
 - **Product detail:** size/color pills wrap, quantity stepper +
   Add to cart are full-width and easy to tap.
 - **Cart:** on mobile each line is thumbnail + name on one row and
@@ -507,10 +518,12 @@ The product detail's main image follows the picked variant
 moves: the delivery block in the cart summary + at the top of checkout,
 and the prepaid explainer on checkout when KBZPay / WavePay is picked
 (transfer steps in order, then verification time + refund rule).
-- **Never invent a value.** Delivery areas, fee policy, delivery time,
-  verification time and the refund rule are NOT decided yet — each is
-  shown as "မသတ်မှတ်ရသေးပါ". The only fee fact shown is the current
-  system behaviour (0 Ks added to this order while the fee is undecided).
+- **Delivery values are CONFIRMED (Kaung, 2026-12-04)** — see §19:
+  5,000 Ks per order, Yangon city (33 YCDC townships) within 2 days of
+  confirmation, the other 8 major cities within 1 week. The info block
+  states them as fact.
+- **Still never invent a value:** verification time and the refund
+  rule are NOT decided — each is shown as "မသတ်မှတ်ရသေးပါ".
 - Confirmed facts used: payment methods (COD / KBZPay / WavePay),
   transfer recipient + phone (`WALLET_PAYMENT_RECIPIENT` /
   `WALLET_PAYMENT_PHONE`), proof required for KBZPay / WavePay (JPG /
@@ -518,3 +531,55 @@ and the prepaid explainer on checkout when KBZPay / WavePay is picked
 - Copy is Burmese (explanatory text for Myanmar buyers); method names
   stay as-is. The info is presentation only — the payment flow, proof
   validation and order flow are unchanged.
+
+## 19. Delivery zones + checkout order review (added 2026-12-04)
+
+- **Single source of truth: `src/lib/delivery-zones.ts`.** To add or
+  remove a deliverable area, edit that file only — the cart, checkout,
+  checkout API and info block all read from it. Yangon city = the 33
+  YCDC townships (grouped dropdown, township id `yangon-<slug>`); other
+  major cities = Mandalay, Nay Pyi Taw, Bago, Taunggyi, Mawlamyine,
+  Pathein, Pyay, Meiktila. Anything unlisted is NOT deliverable — the
+  dropdown has an explicit "အခြားဒေသ (မပို့ဆောင်နိုင်ပါ)" option for it.
+- **Fee: 5,000 Ks per order, once — never per item.** ETA: Yangon city
+  "အော်ဒါအတည်ပြုပြီး ၂ ရက်အတွင်း", other cities "အော်ဒါအတည်ပြုပြီး
+  ၁ ပတ်အတွင်း". The old `DELIVERY_FEE_KYATS = 0` constant is gone.
+- **Nothing selected yet → "ပို့ခတွက်ရန် ပို့မည့်ဒေသကို ရွေးပါ".**
+  Never "Delivery: Free" or "0 ကျပ်". A deliverable zone shows the
+  fee, the ETA and the total INCLUDING the fee — before the Place order
+  button and before the KBZPay/WavePay transfer instructions (the
+  transfer amount includes the fee). An undeliverable area shows
+  "ဤဒေသသို့ လောလောဆယ် မပို့ဆောင်နိုင်သေးပါ" and blocks placing the
+  order AND the transfer instructions.
+- **Server validates the zone itself** (`POST /api/checkout` + the
+  shared `checkout-schema.ts`): the client never sends a total, the
+  API computes it from DB prices + the server-side zone fee, and a
+  forged or unlisted zone is rejected with 400. The zone id is stored
+  on the order (`orders.delivery_zone`, migration 0003 — apply it
+  before deploying this code, same ordering rule as migration 0002).
+- **The zone choice persists** in the cart state (`cartSlice.deliveryZone`,
+  saved in the same `shoppie:cart:v1` localStorage entry), so picking it
+  in the cart carries to checkout and vice versa. The old stored shape
+  (a bare items array) still hydrates — it just has no zone yet.
+- **Checkout order summary comes FIRST** (before the payment method):
+  every item with thumbnail, name, size/color, quantity and line
+  price, an "Edit cart" link to `/cart`, the zone selector, and the
+  Items / Delivery / Total lines. It reads the live Redux cart, so a
+  cart edit + return updates the summary and total automatically.
+  Checkout has NO draft mechanism — name/phone re-prefill from the
+  session on remount, nothing else is preserved; do not assume one
+  exists.
+- **Size guide** (`src/components/shop/SizeGuide.tsx`, next to the Size
+  label on product detail): shows shoulder / chest / length in cm
+  per size when the product has that data — and there is NO such data
+  in the repo yet, so today it shows the honest "measurements not set
+  yet" state. Never invent measurements; Kaung must supply them per
+  product/size (shoulder/chest/length in cm) before the guide can
+  show numbers.
+- **Colour before size** on product detail: all colours are always
+  visible; after a size is picked, in-stock combos show the remaining
+  stock, stock-0 combos are disabled with "Out of stock", and a colour
+  NOT made in that size is disabled with "Not in this size" — the two
+  are never confused. Changing the size clears a colour that is no
+  longer valid, and Add to cart stays disabled until a valid variant
+  is chosen.

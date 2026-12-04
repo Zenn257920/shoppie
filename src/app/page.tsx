@@ -11,20 +11,20 @@ export default async function Home() {
   const products = await getCachedProducts();
   return (
     <div>
-      <section className="mb-8 rounded-[20px] bg-lemon px-6 py-8 sm:px-10 sm:py-10">
-        <h1 className="font-display text-4xl font-extrabold lowercase tracking-[-0.02em] sm:text-5xl">
-          shoppie
-        </h1>
-        <p className="mt-2 max-w-md text-base text-ink/80">
+      {/* Compact hero (DESIGN.md §13): one line about the shop + one
+          "Browse products" CTA that scrolls to the product list. The
+          wordmark lives in the header already, and the payment methods
+          are covered by the delivery/payment info on cart + checkout —
+          so the hero stays short and the first product's name + price
+          are visible without scrolling on a 390px phone. */}
+      <section className="mb-5 rounded-[20px] bg-lemon px-6 py-5 sm:px-8">
+        <p className="max-w-md text-base text-ink/80">
           Everyday clothes, picked with care — order online and pay when
           it arrives at your door.
         </p>
-        <Button asChild size="lg" className="mt-5">
-          <a href="#products">Shop now</a>
+        <Button asChild className="mt-3">
+          <a href="#products">Browse products</a>
         </Button>
-        <p className="mt-4 text-sm font-bold text-ink/70">
-          Cash on Delivery · KBZPay · WavePay
-        </p>
       </section>
       <ShopHome products={products} />
     </div>

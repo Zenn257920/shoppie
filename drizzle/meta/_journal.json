@@ -22,6 +22,13 @@
       "when": 1796403381620,
       "tag": "0002_acoustic_darkstar",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796405628749,
+      "tag": "0003_brave_monster_badoon",
+      "breakpoints": true
     }
   ]
 }

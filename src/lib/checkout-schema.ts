@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { myanmarPhoneSchema } from "@/lib/auth-schema";
+import { isDeliverableZone } from "@/lib/delivery-zones";
 
 /**
  * Shared Zod validation for the customer checkout form.
@@ -29,6 +30,10 @@ export const checkoutSchema = z
     name: customerNameSchema,
     phone: myanmarPhoneSchema,
     deliveryAddress: deliveryAddressSchema,
+    /** Zone id from src/lib/delivery-zones.ts. The API validates it
+     * against the same config, so a forged or unlisted zone is
+     * rejected server-side too — never trust the frontend total. */
+    deliveryZone: z.string().trim().min(1, "Choose a delivery area"),
     paymentMethod: z.enum(["cod", "kbzpay", "wavepay"], {
       error: "Choose a payment method",
     }),
@@ -36,6 +41,10 @@ export const checkoutSchema = z
      * file's name is passed as a presence marker (the real URL only
      * exists after the upload). */
     proofUrl: z.string().trim().nullish(),
+  })
+  .refine((values) => isDeliverableZone(values.deliveryZone), {
+    message: "ဤဒေသသို့ လောလောဆယ် မပို့ဆောင်နိုင်သေးပါ",
+    path: ["deliveryZone"],
   })
   .refine(
     (values) =>

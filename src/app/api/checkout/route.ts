@@ -4,7 +4,8 @@ import { inArray, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { db } from "@/db";
 import { orderItems, orders, products, variants } from "@/db/schema";
-import { AVAILABLE_PAYMENT_METHODS, DELIVERY_FEE_KYATS } from "@/lib/constants";
+import { AVAILABLE_PAYMENT_METHODS } from "@/lib/constants";
+import { getDeliveryZone } from "@/lib/delivery-zones";
 import { variantPrice } from "@/lib/utils";
 import { checkoutSchema } from "@/lib/checkout-schema";
 import { getCurrentUser } from "@/lib/auth";
@@ -17,7 +18,9 @@ interface CheckoutItem {
 /**
  * POST /api/checkout — create an order from the cart.
  * Signed-in accounts only (401 for guests). Validates stock, snapshots
- * prices, decrements stock, attaches the order to the account.
+ * prices, decrements stock, attaches the order to the account. The
+ * delivery zone + fee are validated here against the server-side zone
+ * config (src/lib/delivery-zones.ts) — the client never sends a total.
  *
  * Neon HTTP batch runs the writes atomically. The database stock constraint
  * rejects a simultaneous checkout that would make stock negative.
@@ -27,6 +30,7 @@ export async function POST(req: NextRequest) {
     customerName?: string;
     customerPhone?: string;
     deliveryAddress?: string;
+    deliveryZone?: string;
     paymentMethod?: string;
     paymentProofUrl?: string;
     items?: CheckoutItem[];
@@ -57,6 +61,7 @@ export async function POST(req: NextRequest) {
     name: body.customerName ?? "",
     phone: body.customerPhone ?? "",
     deliveryAddress: body.deliveryAddress ?? "",
+    deliveryZone: body.deliveryZone ?? "",
     paymentMethod: body.paymentMethod ?? "",
     proofUrl: body.paymentProofUrl ?? null,
   });
@@ -69,6 +74,16 @@ export async function POST(req: NextRequest) {
   const customerName = parsed.data.name;
   const customerPhone = parsed.data.phone;
   const deliveryAddress = parsed.data.deliveryAddress;
+  // The zone is validated by the shared schema (deliverable zones
+  // only) — a forged or unlisted zone never reaches the total. The
+  // fee comes from the server-side zone config, never the frontend.
+  const zone = getDeliveryZone(parsed.data.deliveryZone);
+  if (!zone) {
+    return NextResponse.json(
+      { error: "ဤဒေသသို့ လောလောဆယ် မပို့ဆောင်နိုင်သေးပါ" },
+      { status: 400 },
+    );
+  }
   const paymentMethod = parsed.data.paymentMethod;
   if (!AVAILABLE_PAYMENT_METHODS.includes(paymentMethod)) {
     return NextResponse.json({ error: "This payment method is not available yet" }, { status: 400 });
@@ -111,7 +126,10 @@ export async function POST(req: NextRequest) {
   ]);
   const productById = new Map(foundProducts.map((p) => [p.id, p]));
 
-  let total = DELIVERY_FEE_KYATS;
+  // The total is computed here from DB prices + the server-side zone
+  // fee — the client never sends a total, so a forged total cannot
+  // change what is charged. The fee is per order, added once.
+  let total = zone.feeKyats;
   const lines: {
     variantId: string;
     productName: string;
@@ -165,6 +183,7 @@ export async function POST(req: NextRequest) {
         customerName,
         customerPhone,
         deliveryAddress,
+        deliveryZone: zone.id,
         status: "pending",
         paymentMethod,
         paymentProofUrl,

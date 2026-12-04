@@ -120,6 +120,10 @@ export const orders = pgTable("orders", {
   customerName: text("customer_name").notNull(),
   customerPhone: text("customer_phone").notNull(),
   deliveryAddress: text("delivery_address").notNull(),
+  // Delivery zone id from src/lib/delivery-zones.ts (e.g.
+  // "yangon-hlaing"). Null for orders placed before zones existed
+  // (v1, when the fee was undecided).
+  deliveryZone: text("delivery_zone"),
   // pending -> confirmed -> delivering -> delivered, or cancelled.
   status: text("status").notNull().default("pending"),
   // cod | kbzpay | wavepay

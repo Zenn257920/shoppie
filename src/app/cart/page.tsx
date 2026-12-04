@@ -4,10 +4,14 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useDispatch, useSelector } from "react-redux";
 import { Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
-import { DELIVERY_FEE_KYATS } from "@/lib/constants";
 import { formatKs } from "@/lib/utils";
+import {
+  OTHER_AREA_ID,
+  getDeliveryZone,
+} from "@/lib/delivery-zones";
 import { pastels } from "@/components/shop/ProductCard";
 import { DeliveryInfo } from "@/components/shop/DeliveryPaymentInfo";
+import { DeliveryZoneSelect } from "@/components/shop/DeliveryZoneSelect";
 import { Button } from "@/components/ui/button";
 import CartLoading from "./loading";
 import {
@@ -16,6 +20,8 @@ import {
   selectCartCount,
   selectCartItems,
   selectCartTotal,
+  selectDeliveryZone,
+  setDeliveryZone,
   setQuantity,
 } from "@/store/cartSlice";
 
@@ -51,7 +57,17 @@ export default function CartPage() {
   const items = useSelector(selectCartItems);
   const itemCount = useSelector(selectCartCount);
   const subtotal = useSelector(selectCartTotal);
+  const zoneId = useSelector(selectDeliveryZone);
   const dispatch = useDispatch();
+
+  // The delivery fee comes from the picked zone (5,000 Ks per order,
+  // never per item — see delivery-zones.ts). Nothing picked yet means
+  // the fee is unknown: the summary says so and never shows "Free"
+  // or "0 Ks". "Other area" is undeliverable, so checkout is blocked.
+  const zone = getDeliveryZone(zoneId);
+  const isOtherArea = zoneId === OTHER_AREA_ID;
+  const deliveryFee = zone ? zone.feeKyats : 0;
+  const total = subtotal + deliveryFee;
 
   // The cart lives in localStorage, which the server never sees — the
   // server always renders the empty state. Without this gate the client
@@ -166,6 +182,15 @@ export default function CartPage() {
           <h2 className="font-display text-lg font-extrabold tracking-[-0.02em]">
             Summary
           </h2>
+          {/* Delivery area first — the fee and total below depend on it.
+              The choice is kept in the cart state, so checkout picks it
+              up (and vice versa). */}
+          <div className="mt-3">
+            <DeliveryZoneSelect
+              value={zoneId}
+              onChange={(v) => dispatch(setDeliveryZone(v))}
+            />
+          </div>
           <div className="mt-3 space-y-2 text-sm">
             <p className="flex justify-between">
               <span className="text-muted-foreground">
@@ -176,23 +201,40 @@ export default function CartPage() {
             <p className="flex justify-between">
               <span className="text-muted-foreground">Delivery</span>
               <span className="font-bold">
-                {DELIVERY_FEE_KYATS === 0 ? "Free" : formatKs(DELIVERY_FEE_KYATS)}
+                {zone
+                  ? formatKs(deliveryFee)
+                  : isOtherArea
+                    ? "မပို့ဆောင်နိုင်ပါ"
+                    : "ပို့မည့်ဒေသ ရွေးပါ"}
               </span>
             </p>
             <p className="flex justify-between border-t border-ink/10 pt-3 text-base font-bold">
               <span>Total</span>
-              <span>{formatKs(subtotal + DELIVERY_FEE_KYATS)}</span>
+              <span>{formatKs(total)}</span>
             </p>
+            {!zone && !isOtherArea && (
+              <p className="text-xs text-muted-foreground">
+                စုစုပေါင်းတွင် ပို့ခ မပါသေးပါ — ပို့မည့်ဒေသ ရွေးပြီးမှ
+                ပို့ခ ပေါင်းပါမည်။
+              </p>
+            )}
           </div>
           {/* Delivery areas / fee / time, before the buyer heads to
-              checkout — see DeliveryPaymentInfo (undecided values are
-              marked မသတ်မှတ်ရသေးပါ, never guessed). */}
+              checkout — see DeliveryPaymentInfo (verification time and
+              the refund rule are still not set, so they stay
+              မသတ်မှတ်ရသေးပါ, never guessed). */}
           <div className="mt-4">
             <DeliveryInfo />
           </div>
-          <Button asChild className="mt-5 w-full" size="lg">
-            <Link href="/checkout">Checkout</Link>
-          </Button>
+          {isOtherArea ? (
+            <Button className="mt-5 w-full" size="lg" disabled>
+              Checkout
+            </Button>
+          ) : (
+            <Button asChild className="mt-5 w-full" size="lg">
+              <Link href="/checkout">Checkout</Link>
+            </Button>
+          )}
           <Button
             type="button"
             variant="secondary"

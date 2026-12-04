@@ -35,12 +35,6 @@ export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
 // KBZPay / WavePay need a payment proof screenshot; COD does not.
 export const PAYMENT_PROOF_REQUIRED: PaymentMethod[] = ["kbzpay", "wavepay"];
 
-// TODO(delivery-fee): v1 charges no delivery fee — delivery is included in
-// the price for now. Decide later: free delivery, a flat fee, or a
-// per-township fee. When decided, use this constant in the checkout API
-// and show it on the cart + checkout pages.
-export const DELIVERY_FEE_KYATS = 0;
-
 // Payment proof uploads (v1): images only, max 5 MB. Storage is
 // Vercel Blob when configured (src/lib/blob-storage.ts), otherwise local
 // files under public/uploads (dev fallback only).

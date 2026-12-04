@@ -19,9 +19,14 @@ export interface CartItem {
 
 interface CartState {
   items: CartItem[];
+  /** Delivery zone id (src/lib/delivery-zones.ts) picked in the cart
+   * or on checkout, or null when nothing is picked yet. It is part of
+   * the persisted cart (see Providers) so the choice survives going
+   * back and forth between cart and checkout. */
+  deliveryZone: string | null;
 }
 
-const initialState: CartState = { items: [] };
+const initialState: CartState = { items: [], deliveryZone: null };
 
 export const cartSlice = createSlice({
   name: "cart",
@@ -63,13 +68,23 @@ export const cartSlice = createSlice({
     clearCart(state) {
       state.items = [];
     },
+    setDeliveryZone(state, action: PayloadAction<string | null>) {
+      state.deliveryZone = action.payload;
+    },
   },
 });
 
-export const { addToCart, setQuantity, removeFromCart, clearCart } =
-  cartSlice.actions;
+export const {
+  addToCart,
+  setQuantity,
+  removeFromCart,
+  clearCart,
+  setDeliveryZone,
+} = cartSlice.actions;
 
 export const selectCartItems = (state: { cart: CartState }) => state.cart.items;
+export const selectDeliveryZone = (state: { cart: CartState }) =>
+  state.cart.deliveryZone;
 export const selectCartCount = (state: { cart: CartState }) =>
   state.cart.items.reduce((sum, i) => sum + i.quantity, 0);
 export const selectCartTotal = (state: { cart: CartState }) =>
