@@ -2,7 +2,7 @@ import { z } from "zod";
 import { myanmarPhoneSchema } from "@/lib/auth-schema";
 
 /**
- * Shared Zod validation for the customer checkout + order-tracking forms.
+ * Shared Zod validation for the customer checkout form.
  * Same pattern as src/lib/product-schema.ts and src/lib/auth-schema.ts.
  *
  * - checkoutSchema: the customer details of a checkout. Field names are
@@ -11,9 +11,6 @@ import { myanmarPhoneSchema } from "@/lib/auth-schema";
  *   refine mirrors src/lib/constants.ts: KBZPay / WavePay need a payment
  *   proof screenshot, COD does not. The cart items themselves are
  *   validated in the route (the stock checks live there).
- * - trackSchema: the phone for guest order tracking — the same Myanmar
- *   format as checkout, so a number stored at checkout is always
- *   findable here.
  */
 
 const customerNameSchema = z
@@ -50,9 +47,4 @@ export const checkoutSchema = z
     },
   );
 
-export const trackSchema = z.object({
-  phone: myanmarPhoneSchema,
-});
-
 export type CheckoutInput = z.infer<typeof checkoutSchema>;
-export type TrackInput = z.infer<typeof trackSchema>;

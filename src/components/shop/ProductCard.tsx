@@ -48,9 +48,16 @@ export function ProductCard({ product, index = 0 }: { product: ProductWithVarian
           <h3 className="min-w-0 flex-1 truncate font-display font-bold leading-tight">{product.name}</h3>
           <span className="shrink-0 whitespace-nowrap font-display font-extrabold">{soldOut ? "Sold out" : price}</span>
         </div>
-        <p className="mt-1 truncate text-[13px] text-muted-foreground">
-          {sizes} · {colors} {product.isSample && <Badge className="ml-1">နမူနာ</Badge>}
-        </p>
+        {/* Sizes/colours truncate with an ellipsis; the နမူနာ badge is
+            a separate flex item with a gap, so it never touches the
+            text or wraps onto a second line (it used to sit inside
+            this <p> and glued itself to the last colour). */}
+        <div className="mt-1 flex items-center gap-1.5 text-[13px] text-muted-foreground">
+          <p className="min-w-0 flex-1 truncate">
+            {sizes} · {colors}
+          </p>
+          {product.isSample && <Badge className="shrink-0">နမူနာ</Badge>}
+        </div>
       </div>
     </Link>
   );

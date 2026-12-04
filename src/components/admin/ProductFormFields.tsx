@@ -12,7 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { showToast } from "@/store/uiSlice";
+import { showErrorToast, showToast } from "@/store/uiSlice";
 import {
   productFormSchema,
   type ProductFormInput as ProductFormValues,
@@ -210,7 +210,7 @@ export function ProductFormFields({
       setError(message);
       // Success already shows the "Photo uploaded" badge — only the
       // failure gets a toast, so a success is never notified twice.
-      dispatch(showToast(message));
+      dispatch(showErrorToast(message));
     } finally {
       setUploading(false);
     }
@@ -285,7 +285,7 @@ export function ProductFormFields({
       const message =
         err instanceof Error ? err.message : "Could not save the product";
       setError(message);
-      dispatch(showToast(message));
+      dispatch(showErrorToast(message));
     } finally {
       setSubmitting(false);
     }

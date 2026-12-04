@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useDispatch, useSelector } from "react-redux";
+import { useSession } from "@/lib/auth-client";
 import {
   DELIVERY_FEE_KYATS,
   PAYMENT_METHODS,
@@ -13,7 +14,7 @@ import {
 } from "@/lib/constants";
 import { formatKs } from "@/lib/utils";
 import { checkoutSchema } from "@/lib/checkout-schema";
-import { showToast } from "@/store/uiSlice";
+import { showErrorToast, showToast } from "@/store/uiSlice";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -22,16 +23,54 @@ import {
   selectCartTotal,
 } from "@/store/cartSlice";
 
+/** The empty-cart state — also the first paint before the cart hydrates
+ * (see the mounted gate in CheckoutPage). */
+function EmptyCart() {
+  return (
+    <div className="py-12 text-center">
+      <p className="text-muted-foreground">Your cart is empty.</p>
+      <Button asChild className="mt-4">
+        <Link href="/">Continue shopping</Link>
+      </Button>
+    </div>
+  );
+}
+
 /**
  * Checkout: name + phone + delivery address + payment method.
- * Works as guest (no login needed) — the order carries the customer
- * details. KBZPay / WavePay need a payment proof screenshot.
+ * Signed-in accounts only — guests are sent to /login (the API 401s
+ * them too). Name + phone prefill from the account; KBZPay / WavePay
+ * need a payment proof screenshot.
  */
 export default function CheckoutPage() {
   const router = useRouter();
   const dispatch = useDispatch();
   const items = useSelector(selectCartItems);
   const subtotal = useSelector(selectCartTotal);
+  const { data: session, isPending: sessionPending } = useSession();
+
+  // The cart lives in localStorage, which the server never sees — the
+  // server always renders the empty state. Without this gate the client
+  // renders the form during hydration and React logs a
+  // hydration-mismatch error (seen in the mobile audit's console).
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+
+  // Prefill name + phone from the account once, when the session
+  // arrives (only if the user hasn't typed anything yet).
+  const prefilledRef = useRef(false);
+  useEffect(() => {
+    if (session?.user && !prefilledRef.current) {
+      prefilledRef.current = true;
+      setName(session.user.name ?? "");
+      setPhone(session.user.phone ?? "");
+    }
+  }, [session]);
+
+  // Guests can't check out — send them to /login (the API 401s them too).
+  useEffect(() => {
+    if (mounted && !sessionPending && !session?.user) router.push("/login");
+  }, [mounted, sessionPending, session, router]);
 
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -127,10 +166,22 @@ export default function CheckoutPage() {
       setError(message);
       // The proof-upload throw above lands here too, so a failed
       // screenshot upload gets the same toast (not a silent failure).
-      dispatch(showToast(message));
+      dispatch(showErrorToast(message));
     } finally {
       setPlacing(false);
     }
+  }
+
+  // First paint must match the server's empty state (see mounted above).
+  if (!mounted) return <EmptyCart />;
+  // While the session loads, or for a guest on the way to /login, show
+  // a neutral loading state — never the form.
+  if (sessionPending || !session?.user) {
+    return (
+      <div className="py-12 text-center">
+        <p className="text-muted-foreground">Loading…</p>
+      </div>
+    );
   }
 
   if (placedOrderId) {
@@ -146,7 +197,7 @@ export default function CheckoutPage() {
         </p>
         <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:justify-center">
           <Button asChild className="w-full sm:w-auto">
-            <Link href="/orders">Track your order</Link>
+            <Link href="/orders">View my orders</Link>
           </Button>
           <Button asChild variant="secondary" className="w-full sm:w-auto">
             <Link href="/">Continue shopping</Link>
@@ -157,14 +208,7 @@ export default function CheckoutPage() {
   }
 
   if (items.length === 0) {
-    return (
-      <div className="py-12 text-center">
-        <p className="text-muted-foreground">Your cart is empty.</p>
-        <Button asChild className="mt-4">
-          <Link href="/">Continue shopping</Link>
-        </Button>
-      </div>
-    );
+    return <EmptyCart />;
   }
 
   return (

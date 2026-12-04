@@ -16,8 +16,8 @@ interface CheckoutItem {
 
 /**
  * POST /api/checkout — create an order from the cart.
- * Works as guest (no login needed); attaches the signed-in user when
- * there is one. Validates stock, snapshots prices, decrements stock.
+ * Signed-in accounts only (401 for guests). Validates stock, snapshots
+ * prices, decrements stock, attaches the order to the account.
  *
  * NOTE: the Neon HTTP driver has no interactive transactions, so the
  * stock check + order insert + stock decrement run as sequential
@@ -39,6 +39,16 @@ export async function POST(req: NextRequest) {
     body = await req.json();
   } catch {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+  }
+
+  // Buying needs an account — guests get 401 (the page sends them to
+  // /login first, but the API is the enforcement).
+  const sessionUser = await getCurrentUser().catch(() => null);
+  if (!sessionUser) {
+    return NextResponse.json(
+      { error: "Please log in to place an order" },
+      { status: 401 },
+    );
   }
 
   // The customer details are validated by the shared Zod schema
@@ -138,13 +148,10 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  // Attach the account when signed in; guests check out with userId null.
-  const sessionUser = await getCurrentUser().catch(() => null);
-
   const [order] = await db
     .insert(orders)
     .values({
-      userId: sessionUser?.id ?? null,
+      userId: sessionUser.id,
       customerName,
       customerPhone,
       deliveryAddress,

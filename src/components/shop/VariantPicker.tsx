@@ -1,11 +1,13 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useDispatch } from "react-redux";
 import { Minus, Plus } from "lucide-react";
+import { useSession } from "@/lib/auth-client";
 import { formatKs, variantPrice, type ProductWithVariants } from "@/lib/utils";
 import { addToCart } from "@/store/cartSlice";
-import { showToast } from "@/store/uiSlice";
+import { showErrorToast, showToast } from "@/store/uiSlice";
 import { Button } from "@/components/ui/button";
 
 /**
@@ -17,6 +19,8 @@ import { Button } from "@/components/ui/button";
  */
 export function VariantPicker({ product }: { product: ProductWithVariants }) {
   const dispatch = useDispatch();
+  const router = useRouter();
+  const { data: session } = useSession();
   const sizes = useMemo(
     () => [...new Set(product.variants.map((v) => v.size))],
     [product],
@@ -38,6 +42,13 @@ export function VariantPicker({ product }: { product: ProductWithVariants }) {
   const price = selected ? variantPrice(product, selected) : product.minPrice;
 
   function handleAdd() {
+    // Buying needs an account now — a guest tapping Add to cart gets an
+    // error toast and is sent to /login (the cart stays empty for guests).
+    if (!session?.user) {
+      dispatch(showErrorToast("Please log in to shop"));
+      router.push("/login");
+      return;
+    }
     if (!selected || selected.stock <= 0) return;
     dispatch(
       addToCart({

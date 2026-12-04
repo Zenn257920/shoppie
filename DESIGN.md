@@ -9,7 +9,7 @@ component styles.
 **Keep the V1 layout. Change only the tokens.**
 
 The shop's pages, components and flows stay exactly as they are (home list,
-product detail, cart, checkout, order tracking, admin). What changes is the
+product detail, cart, checkout, my orders, admin). What changes is the
 look: colours, fonts, radii, and small motion — so the shop stops looking like
 a generic AI-generated Tailwind page.
 
@@ -373,9 +373,12 @@ link to Orders). Products and orders render as proper tables on desktop
 
 ### Order status badges
 
-`src/components/ui/order-status-badge.tsx` — one mapping everywhere:
-pending = lemon, confirmed = blueberry, delivering = apricot,
-delivered = pistachio, cancelled = muted.
+`src/components/ui/order-status-badge.tsx` — one mapping everywhere
+(Kaung's call 2026-12-04): pending = yellow, confirmed = blue,
+delivering = orange, delivered = green, cancelled = red. Pills use
+soft -100 tints with -800 text; the dropdown menu dots are solid
+(yellow-400 / blue-500 / orange-500 / green-500 / red-500) so each
+status reads clearly at small size.
 
 ## 14. Mobile (360–430px) — phone first
 
@@ -386,7 +389,7 @@ widen it. Desktop stays exactly as it was.
   in `globals.css` — a stray fixed width must never push the page
   sideways.
 - **Header:** brand shrinks to `text-xl`, the "Shop" link hides (the
-  brand already links home), "Track order" shortens to "Orders", and
+  brand already links home), "My orders" shortens to "Orders", and
   the cart pill is icon-only with its count badge. All of it fits a
   360px screen.
 - **Tap targets:** every `Button` `size="sm"` is `h-10` (40px) and

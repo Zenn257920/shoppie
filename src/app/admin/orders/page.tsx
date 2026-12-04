@@ -11,11 +11,12 @@ import { formatKs } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 import type { OrderWithItems } from "@/lib/types";
 import { useAdminOrders } from "@/hooks/useOrders";
-import { showToast } from "@/store/uiSlice";
+import { showErrorToast, showToast } from "@/store/uiSlice";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   OrderStatusBadge,
   STATUS_BG_CLASS,
+  STATUS_DOT_CLASS,
 } from "@/components/ui/order-status-badge";
 import {
   Select,
@@ -52,7 +53,7 @@ export default function AdminOrdersPage() {
       dispatch(showToast("Order status updated"));
     } catch (e) {
       dispatch(
-        showToast(e instanceof Error ? e.message : "Update failed"),
+        showErrorToast(e instanceof Error ? e.message : "Update failed"),
       );
     } finally {
       setUpdating(null);
@@ -95,9 +96,11 @@ export default function AdminOrdersPage() {
     const status = order.status as OrderStatus;
     return (
       // shadcn Select (not the old native <select>): the closed state
-      // shows the FULL status text on a pastel pill (DESIGN.md §13
-      // colours — the native control truncated to "Deliv…"), and the
-      // open menu is a styled cream panel, not the OS-native list.
+      // shows the FULL status text on a coloured pill (yellow / blue /
+      // orange / green / red per DESIGN.md §13 — the native control
+      // truncated to "Deliv…"), and the open menu is a styled cream
+      // panel, not the OS-native list. The dots are solid colours so
+      // each status reads clearly at small size.
       // The table wrapper is overflow-x-auto and the mobile card is
       // full-width, so the 176px trigger never overflows at 360px.
       <Select
@@ -120,7 +123,7 @@ export default function AdminOrdersPage() {
               <span
                 className={cn(
                   "size-3 shrink-0 rounded-full",
-                  STATUS_BG_CLASS[s as OrderStatus] ?? "bg-muted",
+                  STATUS_DOT_CLASS[s as OrderStatus] ?? "bg-muted",
                 )}
               />
               {ORDER_STATUS_LABELS[s as OrderStatus]}

@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useDispatch, useSelector } from "react-redux";
 import { Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
@@ -23,29 +24,42 @@ import {
  * summary card sticky on desktop. The quantity minus button is
  * disabled at 1 (so a slip can't empty the line by accident).
  */
+/** The empty-cart state — also the first paint before the cart hydrates
+ * (see the mounted gate below). */
+function EmptyCart() {
+  return (
+    <div className="py-16 text-center">
+      <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-full bg-lemon text-ink">
+        <ShoppingBag className="size-7" />
+      </div>
+      <h1 className="font-display text-2xl font-extrabold tracking-[-0.02em]">
+        Your cart is empty
+      </h1>
+      <p className="mt-2 text-muted-foreground">
+        Browse the shop and add something you like.
+      </p>
+      <Button asChild className="mt-6">
+        <Link href="/">Continue shopping</Link>
+      </Button>
+    </div>
+  );
+}
+
 export default function CartPage() {
   const items = useSelector(selectCartItems);
   const itemCount = useSelector(selectCartCount);
   const subtotal = useSelector(selectCartTotal);
   const dispatch = useDispatch();
 
-  if (items.length === 0) {
-    return (
-      <div className="py-16 text-center">
-        <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-full bg-lemon text-ink">
-          <ShoppingBag className="size-7" />
-        </div>
-        <h1 className="font-display text-2xl font-extrabold tracking-[-0.02em]">
-          Your cart is empty
-        </h1>
-        <p className="mt-2 text-muted-foreground">
-          Browse the shop and add something you like.
-        </p>
-        <Button asChild className="mt-6">
-          <Link href="/">Continue shopping</Link>
-        </Button>
-      </div>
-    );
+  // The cart lives in localStorage, which the server never sees — the
+  // server always renders the empty state. Without this gate the client
+  // renders the cart content during hydration and React logs a
+  // hydration-mismatch error (seen in the mobile audit's console).
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+
+  if (!mounted || items.length === 0) {
+    return <EmptyCart />;
   }
 
   return (

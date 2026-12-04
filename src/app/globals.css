@@ -117,6 +117,23 @@ button:disabled {
   }
 }
 
+/* Toast entrance: gentle slide-down. The transform carries the -50%
+   centering, so the toast element itself has no translate class. */
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -8px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+.toast-enter {
+  animation: toast-in 0.25s ease-out both;
+}
+
 main {
   animation: enter 0.4s ease-out both;
 }

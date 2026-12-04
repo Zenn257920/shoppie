@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useDispatch } from "react-redux";
 import { signIn } from "@/lib/auth-client";
 import { loginSchema } from "@/lib/auth-schema";
-import { showToast } from "@/store/uiSlice";
+import { showErrorToast, showToast } from "@/store/uiSlice";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -55,7 +55,7 @@ export default function LoginPage() {
     if (error) {
       const message = error.message ?? "Login failed";
       setError(message);
-      dispatch(showToast(message));
+      dispatch(showErrorToast(message));
       return;
     }
     dispatch(showToast("Logged in"));

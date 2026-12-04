@@ -5,10 +5,10 @@ Next.js 15 (App Router) + TypeScript (strict) + Tailwind CSS v4, npm
 Database: Neon Postgres, project "online-shop" (id old-boat-75297700, Singapore, Postgres 18, branch "production", database neondb) + Drizzle ORM via the Neon HTTP driver (@neondatabase/serverless). Do NOT use pg Pool — TCP is blocked in some environments; always use the HTTP driver.
 Client state: Redux Toolkit (cartSlice, uiSlice — cart + toast). Server state: TanStack Query (useProducts, useOrders). Never use Redux thunks for fetching.
 Auth: Better Auth, email + password. Admin is an is_admin flag on the user table.
-Deploy target: Vercel (not deployed yet).
+Deploy target: Vercel — live at https://shoppie.kaunghtetzanthar.com (deployed 2026-12-04).
 Project structure
-src/app/ — pages: / (product list), /products/[id], /cart, /checkout, /orders (track by phone), /login, /register, /admin (dashboard, products, orders)
-src/app/api/ — products, products/[id], checkout, upload-proof, orders/track, admin/orders, admin/orders/[id], admin/products, auth/[...all]
+src/app/ — pages: / (product list), /products/[id], /cart, /checkout, /orders (My orders — signed-in customers only), /login, /register, /admin (dashboard, products, orders)
+src/app/api/ — products, products/[id], checkout, upload-proof, orders/mine, admin/orders, admin/orders/[id], admin/products, auth/[...all]
 src/db/ — schema.ts (9 tables), index.ts, seed.ts
 src/lib/ — auth.ts, auth-client.ts, products.ts, require-admin.ts, constants.ts, utils.ts, types.ts
 src/store/ — Redux store, cartSlice (localStorage-persisted), uiSlice
@@ -17,7 +17,7 @@ src/components/shop/ — Header, ProductCard, ShopHome, VariantPicker, Toast; sr
 Data model
 products: name, description, base_price (Ks, integer), image_url, category, is_sample
 variants: product_id, size, color, stock (per variant), price_override (nullable)
-orders: status pending → confirmed → delivering → delivered / cancelled; payment_method cod / kbzpay / wavepay; payment_proof_url; delivery_address; total_amount; guest checkout allowed (user_id nullable, phone identifies the order)
+orders: status pending → confirmed → delivering → delivered / cancelled; payment_method cod / kbzpay / wavepay; payment_proof_url; delivery_address; total_amount; login required to buy (user_id set from the session; guest checkout and guest track-by-phone removed 2026-12-04)
 order_items: order_id, variant_id, quantity, price_each
 wallet_transactions: reserved for v2 wallet (minimal for now)
 DB columns are snake_case. Money is always integer Ks.
@@ -45,7 +45,7 @@ Product photos: real photos only (flat-lay/hanger shots, bg removed to
 transparent PNG on pastel cards, or cleaned supplier photos). No Google
 images, no AI model photos.
 Current state (V1, Dec 2026)
-Scaffold complete and verified: tsc + lint clean, dev server renders 6 seeded sample products (marked နမူနာ), guest COD checkout tested end-to-end (stock decrements, order readable by phone), Better Auth sign-up tested.
+Scaffold complete and verified: tsc + lint clean, dev server renders 6 seeded sample products (marked နမူနာ), signed-in COD checkout tested end-to-end (stock decrements, order visible in My orders), Better Auth sign-up tested.
 Known TODOs: DELIVERY_FEE_KYATS = 0 (delivery fee undecided); uploads (product photos + payment proof) go to Vercel Blob in production (env BLOB_READ_WRITE_TOKEN, auto-set by Vercel when the Blob store is linked — see src/lib/blob-storage.ts) and fall back to public/uploads locally when Blob is not configured; admin product add/edit/delete forms done (2026-12-04, incl. variant order guards); trustedOrigins covers localhost:3000 + https://shoppie.kaunghtetzanthar.com (live domain, added 2026-12-04); password-reset email not configured; checkout stock check has no transaction (oversell-by-one race possible).
 How to work with me
 I am Kaung, a frontend developer in Myanmar learning fullstack. Explain what you change and why, briefly, in Burmese when I ask in Burmese. Teach step by step with small code examples.

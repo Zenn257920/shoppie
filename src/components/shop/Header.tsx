@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSelector } from "react-redux";
-import { ShoppingBag } from "lucide-react";
+import { LogOut, ShoppingBag } from "lucide-react";
 import { signOut, useSession } from "@/lib/auth-client";
 import { selectCartCount } from "@/store/cartSlice";
 import { Button } from "@/components/ui/button";
@@ -12,7 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
 /**
- * Shop header: brand, product list, cart (with count), order tracking,
+ * Shop header: brand, product list, cart (with count), my orders,
  * login / account, and the Admin link for admins.
  *
  * Active nav link = bold + ink underline (DESIGN.md §13 — active is
@@ -20,7 +20,7 @@ import { cn } from "@/lib/utils";
  *
  * Mobile (DESIGN.md §14): the full row must fit a 360px screen, so the
  * brand shrinks, the "Shop" link hides (the brand already links home),
- * "Track order" shortens to "Orders", and the cart pill is icon-only
+ * "My orders" shortens to "Orders", and the cart pill is icon-only
  * with its count badge.
  */
 export function Header() {
@@ -31,10 +31,15 @@ export function Header() {
     ?.is_admin;
 
   const links = [
-    { href: "/", label: "Shop", shortLabel: "Shop", hideOnMobile: true, active: pathname === "/" },
-    { href: "/orders", label: "Track order", shortLabel: "Orders", hideOnMobile: false, active: pathname === "/orders" },
+    { href: "/", label: "Shop", shortLabel: "Shop", hideOnMobile: true, hideBelow360: false, active: pathname === "/" },
+    // Order history is account-only now: guests see no orders link.
+    // Signed-in users see "My orders" (shortened to "Orders" on mobile,
+    // DESIGN.md §14).
+    ...(session?.user
+      ? [{ href: "/orders", label: "My orders", shortLabel: "Orders", hideOnMobile: false, hideBelow360: false, active: pathname === "/orders" }]
+      : []),
     ...(isAdmin
-      ? [{ href: "/admin", label: "Admin", shortLabel: "Admin", hideOnMobile: false, active: pathname.startsWith("/admin") }]
+      ? [{ href: "/admin", label: "Admin", shortLabel: "Admin", hideOnMobile: false, hideBelow360: true, active: pathname.startsWith("/admin") }]
       : []),
   ];
 
@@ -42,10 +47,10 @@ export function Header() {
     <header className="sticky top-0 z-10 bg-cream/90 shadow-[0_1px_0_0_rgba(23,20,15,0.08)] backdrop-blur">
       <div className="mx-auto flex max-w-5xl items-center gap-2 px-4 py-2.5 sm:gap-4 sm:py-3">
         {/* Brand: the shoppie logo (public/shoppie-logo.png, 2736×912
-            wide lockup). h-7 on mobile so the row still fits 360px
-            (the logo is 3:1, so 28px tall = 84px wide — about the same
-            as the old text wordmark), h-10 on desktop. The PNG's cream
-            background matches the header's bg-cream, so it blends. */}
+            wide lockup). h-6 below sm so the crowded row still fits
+            320px (the logo is 3:1, so 24px tall = 72px wide), h-10 on
+            desktop. The PNG's cream background matches the header's
+            bg-cream, so it blends. */}
         <Link href="/" className="shrink-0" aria-label="shoppie — home">
           <Image
             src="/shoppie-logo.png"
@@ -53,7 +58,7 @@ export function Header() {
             width={2736}
             height={912}
             priority
-            className="h-7 w-auto sm:h-10"
+            className="h-6 w-auto sm:h-10"
           />
         </Link>
         <nav className="flex min-w-0 flex-1 items-center gap-3 text-sm sm:gap-4">
@@ -65,6 +70,13 @@ export function Header() {
               className={cn(
                 "shrink-0 hover:underline",
                 link.hideOnMobile && "hidden sm:inline",
+                // The Admin link hides below 360px: at 320px the row
+                // (logo + Orders + Admin + cart + Log out) is ~90px too
+                // wide, and the nav (flex-1 min-w-0) collapses so the
+                // Admin link slides under the cart pill and disappears.
+                // On /admin pages the AdminNav pill bar still gives full
+                // admin navigation; at 360px and up the link is back.
+                link.hideBelow360 && "max-[359px]:hidden",
                 link.active && "font-bold underline underline-offset-4 decoration-2",
               )}
             >
@@ -81,9 +93,31 @@ export function Header() {
           </Link>
         </Button>
         {session?.user ? (
-          <Button type="button" variant="ghost" size="sm" onClick={() => signOut()}>
-            Log out
-          </Button>
+          // Log out is icon-only below sm: the text button is ~85px
+          // wide and the crowded row would overflow at 320–360px for a
+          // signed-in user (the cart badge makes it worse). The icon
+          // button is 40px; text returns at sm and up.
+          <>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="sm:hidden"
+              aria-label="Log out"
+              onClick={() => signOut()}
+            >
+              <LogOut />
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="hidden sm:inline-flex"
+              onClick={() => signOut()}
+            >
+              Log out
+            </Button>
+          </>
         ) : (
           <Button asChild variant="ghost" size="sm">
             <Link href="/login">Log in</Link>

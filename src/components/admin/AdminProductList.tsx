@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useDispatch } from "react-redux";
 import { formatKs, variantPrice, type ProductWithVariants } from "@/lib/utils";
 import { productPastel } from "@/components/shop/ProductCard";
-import { showToast } from "@/store/uiSlice";
+import { showErrorToast, showToast } from "@/store/uiSlice";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { EditProductForm } from "./EditProductForm";
@@ -61,7 +61,7 @@ export function AdminProductList({
       const message =
         e instanceof Error ? e.message : "Could not delete the product";
       setDeleteError(message);
-      dispatch(showToast(message));
+      dispatch(showErrorToast(message));
     } finally {
       setDeletingId(null);
     }

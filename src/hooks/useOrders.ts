@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useSession } from "@/lib/auth-client";
 import type { OrderWithItems } from "@/lib/types";
 
 async function fetchAdminOrders(): Promise<OrderWithItems[]> {
@@ -7,10 +8,8 @@ async function fetchAdminOrders(): Promise<OrderWithItems[]> {
   return res.json();
 }
 
-async function fetchOrdersByPhone(phone: string): Promise<OrderWithItems[]> {
-  const res = await fetch(
-    `/api/orders/track?phone=${encodeURIComponent(phone)}`,
-  );
+async function fetchMyOrders(): Promise<OrderWithItems[]> {
+  const res = await fetch("/api/orders/mine");
   if (!res.ok) throw new Error("Failed to load orders");
   return res.json();
 }
@@ -20,11 +19,14 @@ export function useAdminOrders() {
   return useQuery({ queryKey: ["admin-orders"], queryFn: fetchAdminOrders });
 }
 
-/** Orders for one phone number (guest order tracking, no login needed). */
-export function useOrdersByPhone(phone: string) {
+/** The signed-in customer's own orders, newest first. Only enabled
+ * once the session is known and the user is signed in — guests get
+ * 401 from the API, and the page sends them to /login. */
+export function useMyOrders() {
+  const { data: session, isPending } = useSession();
   return useQuery({
-    queryKey: ["orders-by-phone", phone],
-    queryFn: () => fetchOrdersByPhone(phone),
-    enabled: phone.trim().length > 0,
+    queryKey: ["my-orders"],
+    queryFn: fetchMyOrders,
+    enabled: !isPending && !!session?.user,
   });
 }
