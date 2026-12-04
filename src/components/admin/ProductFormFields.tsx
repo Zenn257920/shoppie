@@ -1,9 +1,18 @@
 "use client";
 
 import { Fragment, useRef, useState } from "react";
+import { useDispatch } from "react-redux";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { showToast } from "@/store/uiSlice";
 import {
   productFormSchema,
   type ProductFormInput as ProductFormValues,
@@ -93,6 +102,18 @@ interface ProductFormFieldsProps {
   resetOnSuccess?: boolean;
 }
 
+/** Category options for the dropdown — values must match the seed data
+ * (src/db/seed.ts) and the ShopHome filter / ProductCard pastel map.
+ * An edit form whose product has a different category (e.g. Kaung's
+ * real "Air-Layer T-Shirt" with category "T-shirt") gets its current
+ * value added as an extra option below, so editing never loses it. */
+const CATEGORY_OPTIONS = [
+  { value: "men", label: "Men" },
+  { value: "women", label: "Women" },
+  { value: "unisex", label: "Unisex" },
+  { value: "kids", label: "Kids" },
+] as const;
+
 export function ProductFormFields({
   initial,
   idPrefix,
@@ -104,7 +125,19 @@ export function ProductFormFields({
   onCancel,
   resetOnSuccess = false,
 }: ProductFormFieldsProps) {
+  const dispatch = useDispatch();
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // The current category stays selectable even when it is not one of
+  // the four standard ones (see CATEGORY_OPTIONS above).
+  const categoryOptions =
+    initial.category &&
+    !CATEGORY_OPTIONS.some((o) => o.value === initial.category)
+      ? [
+          ...CATEGORY_OPTIONS,
+          { value: initial.category, label: initial.category },
+        ]
+      : CATEGORY_OPTIONS;
 
   const [name, setName] = useState(initial.name ?? "");
   const [description, setDescription] = useState(initial.description ?? "");
@@ -119,7 +152,6 @@ export function ProductFormFields({
   );
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
   /** Per-field errors from the Zod schema, keyed by field ("name",
    * "basePrice", "category") or variant row ("variants.0.stock"). */
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -174,7 +206,11 @@ export function ProductFormFields({
       if (!res.ok) throw new Error(data.error ?? "Image upload failed");
       setImageUrl(data.url ?? null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Image upload failed");
+      const message = e instanceof Error ? e.message : "Image upload failed";
+      setError(message);
+      // Success already shows the "Photo uploaded" badge — only the
+      // failure gets a toast, so a success is never notified twice.
+      dispatch(showToast(message));
     } finally {
       setUploading(false);
     }
@@ -193,7 +229,6 @@ export function ProductFormFields({
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    setSuccess(null);
     setFieldErrors({});
 
     // Rows left fully blank are dropped; a dropped row in edit mode means
@@ -241,11 +276,16 @@ export function ProductFormFields({
     setSubmitting(true);
     try {
       const message = await onSubmit(parsed.data);
-      setSuccess(message);
+      // Success is a toast now (the old inline success Badge is gone);
+      // field errors stay inline below their fields.
+      dispatch(showToast(message));
       if (resetOnSuccess) reset();
       onSubmitted?.();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save the product");
+      const message =
+        err instanceof Error ? err.message : "Could not save the product";
+      setError(message);
+      dispatch(showToast(message));
     } finally {
       setSubmitting(false);
     }
@@ -317,21 +357,30 @@ export function ProductFormFields({
           )}
         </div>
         <div>
-          <label
-            htmlFor={`${idPrefix}category`}
-            className="mb-1 block text-sm font-bold"
-          >
-            Category
-          </label>
-          <Input
-            id={`${idPrefix}category`}
-            value={category}
-            onChange={(e) => {
-              setCategory(e.target.value);
+          <span className="mb-1 block text-sm font-bold">Category</span>
+          {/* shadcn Select (not a native <select>): the open menu is a
+              styled cream panel, not the OS-native list. Empty value
+              shows the placeholder; the schema still requires a
+              category, so submitting without one shows the inline
+              field error below. */}
+          <Select
+            value={category === "" ? undefined : category}
+            onValueChange={(value) => {
+              setCategory(value);
               clearFieldError("category");
             }}
-            placeholder="e.g. T-shirt"
-          />
+          >
+            <SelectTrigger aria-label="Category">
+              <SelectValue placeholder="Select a category" />
+            </SelectTrigger>
+            <SelectContent>
+              {categoryOptions.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           {fieldErrors.category && (
             <p className="mt-1 text-xs font-bold text-destructive">
               {fieldErrors.category}
@@ -456,11 +505,6 @@ export function ProductFormFields({
       </div>
 
       {error && <p className="text-sm font-bold text-destructive">{error}</p>}
-      {success && (
-        <p>
-          <Badge variant="accent">{success}</Badge>
-        </p>
-      )}
 
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
         <Button

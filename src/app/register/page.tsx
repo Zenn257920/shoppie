@@ -3,13 +3,16 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useDispatch } from "react-redux";
 import { signUp } from "@/lib/auth-client";
 import { registerSchema } from "@/lib/auth-schema";
+import { showToast } from "@/store/uiSlice";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 export default function RegisterPage() {
   const router = useRouter();
+  const dispatch = useDispatch();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
@@ -54,16 +57,19 @@ export default function RegisterPage() {
     const { error } = await signUp.email(parsed.data);
     setLoading(false);
     if (error) {
-      setError(error.message ?? "Registration failed");
+      const message = error.message ?? "Registration failed";
+      setError(message);
+      dispatch(showToast(message));
       return;
     }
+    dispatch(showToast("Account created"));
     router.push("/");
     router.refresh();
   }
 
   return (
     <div className="mx-auto max-w-sm">
-      <h1 className="mb-4 text-2xl font-bold">Register</h1>
+      <h1 className="mb-4 font-display text-2xl font-extrabold tracking-[-0.02em]">Register</h1>
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <div>
           <label className="mb-1 block text-sm font-medium">Name</label>

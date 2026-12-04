@@ -2,8 +2,10 @@
 
 import { Fragment, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useDispatch } from "react-redux";
 import { formatKs, variantPrice, type ProductWithVariants } from "@/lib/utils";
 import { productPastel } from "@/components/shop/ProductCard";
+import { showToast } from "@/store/uiSlice";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { EditProductForm } from "./EditProductForm";
@@ -24,6 +26,7 @@ export function AdminProductList({
   products: ProductWithVariants[];
 }) {
   const router = useRouter();
+  const dispatch = useDispatch();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -52,11 +55,13 @@ export function AdminProductList({
         throw new Error(data.error ?? "Could not delete the product");
       }
       setConfirmDeleteId(null);
+      dispatch(showToast(`Deleted "${product.name}"`));
       router.refresh();
     } catch (e) {
-      setDeleteError(
-        e instanceof Error ? e.message : "Could not delete the product",
-      );
+      const message =
+        e instanceof Error ? e.message : "Could not delete the product";
+      setDeleteError(message);
+      dispatch(showToast(message));
     } finally {
       setDeletingId(null);
     }

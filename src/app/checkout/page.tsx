@@ -13,6 +13,7 @@ import {
 } from "@/lib/constants";
 import { formatKs } from "@/lib/utils";
 import { checkoutSchema } from "@/lib/checkout-schema";
+import { showToast } from "@/store/uiSlice";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -119,9 +120,14 @@ export default function CheckoutPage() {
       const json = await res.json();
       if (!res.ok) throw new Error(json.error ?? "Checkout failed");
       dispatch(clearCart());
+      dispatch(showToast("Order placed!"));
       setPlacedOrderId(json.order.id as string);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Checkout failed");
+      const message = err instanceof Error ? err.message : "Checkout failed";
+      setError(message);
+      // The proof-upload throw above lands here too, so a failed
+      // screenshot upload gets the same toast (not a silent failure).
+      dispatch(showToast(message));
     } finally {
       setPlacing(false);
     }
@@ -130,7 +136,7 @@ export default function CheckoutPage() {
   if (placedOrderId) {
     return (
       <div className="py-8 text-center">
-        <h1 className="text-2xl font-bold">Order placed!</h1>
+        <h1 className="font-display text-2xl font-extrabold tracking-[-0.02em]">Order placed!</h1>
         <p className="mt-2 text-muted-foreground">
           Your order is <strong>pending</strong> — the shop will confirm it
           soon.
@@ -163,7 +169,7 @@ export default function CheckoutPage() {
 
   return (
     <div>
-      <h1 className="mb-4 text-2xl font-bold">Checkout</h1>
+      <h1 className="mb-4 font-display text-2xl font-extrabold tracking-[-0.02em]">Checkout</h1>
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <div>
           <label className="mb-1 block text-sm font-medium">Name</label>

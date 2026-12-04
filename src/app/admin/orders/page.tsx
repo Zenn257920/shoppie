@@ -1,16 +1,29 @@
 "use client";
 
 import { useState } from "react";
+import { useDispatch } from "react-redux";
 import {
   ORDER_STATUSES,
   ORDER_STATUS_LABELS,
   type OrderStatus,
 } from "@/lib/constants";
 import { formatKs } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import type { OrderWithItems } from "@/lib/types";
 import { useAdminOrders } from "@/hooks/useOrders";
+import { showToast } from "@/store/uiSlice";
 import { Skeleton } from "@/components/ui/skeleton";
-import { OrderStatusBadge } from "@/components/ui/order-status-badge";
+import {
+  OrderStatusBadge,
+  STATUS_BG_CLASS,
+} from "@/components/ui/order-status-badge";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 /**
  * Admin order list: change status, view payment proof.
@@ -19,6 +32,7 @@ import { OrderStatusBadge } from "@/components/ui/order-status-badge";
  * mobile. Both share the same status-change handler.
  */
 export default function AdminOrdersPage() {
+  const dispatch = useDispatch();
   const { data: orders, isLoading, error, refetch } = useAdminOrders();
   const [updating, setUpdating] = useState<string | null>(null);
 
@@ -30,8 +44,16 @@ export default function AdminOrdersPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status }),
       });
-      if (!res.ok) throw new Error("Update failed");
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+      };
+      if (!res.ok) throw new Error(data.error ?? "Update failed");
       await refetch();
+      dispatch(showToast("Order status updated"));
+    } catch (e) {
+      dispatch(
+        showToast(e instanceof Error ? e.message : "Update failed"),
+      );
     } finally {
       setUpdating(null);
     }
@@ -70,20 +92,42 @@ export default function AdminOrdersPage() {
     );
 
   function statusSelect(order: OrderWithItems) {
+    const status = order.status as OrderStatus;
     return (
-      <select
-        value={order.status}
+      // shadcn Select (not the old native <select>): the closed state
+      // shows the FULL status text on a pastel pill (DESIGN.md §13
+      // colours — the native control truncated to "Deliv…"), and the
+      // open menu is a styled cream panel, not the OS-native list.
+      // The table wrapper is overflow-x-auto and the mobile card is
+      // full-width, so the 176px trigger never overflows at 360px.
+      <Select
+        value={status}
         disabled={updating === order.id}
-        onChange={(e) => changeStatus(order.id, e.target.value)}
-        className="h-10 w-full rounded-full border border-ink/15 bg-white px-3 py-2 text-sm font-bold text-ink outline-none focus-visible:border-ink disabled:opacity-50"
-        aria-label={`Status for order from ${order.customerName}`}
+        onValueChange={(value) => changeStatus(order.id, value)}
       >
-        {ORDER_STATUSES.map((s) => (
-          <option key={s} value={s}>
-            {ORDER_STATUS_LABELS[s as OrderStatus]}
-          </option>
-        ))}
-      </select>
+        <SelectTrigger
+          aria-label={`Status for order from ${order.customerName}`}
+          className={cn(
+            "w-full sm:w-44",
+            STATUS_BG_CLASS[status] ?? "bg-muted",
+          )}
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {ORDER_STATUSES.map((s) => (
+            <SelectItem key={s} value={s}>
+              <span
+                className={cn(
+                  "size-3 shrink-0 rounded-full",
+                  STATUS_BG_CLASS[s as OrderStatus] ?? "bg-muted",
+                )}
+              />
+              {ORDER_STATUS_LABELS[s as OrderStatus]}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
     );
   }
 

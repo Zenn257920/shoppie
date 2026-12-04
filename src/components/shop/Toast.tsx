@@ -21,7 +21,9 @@ export function Toast() {
 
   if (!toast) return null;
   return (
-    <div className="fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-full bg-ink px-4 py-2 text-sm text-cream">
+    // max-w keeps a long message (e.g. a full API error) inside a 360px
+    // viewport instead of overflowing sideways.
+    <div className="fixed bottom-4 left-1/2 z-50 max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-full bg-ink px-4 py-2 text-center text-sm text-cream">
       {toast}
     </div>
   );

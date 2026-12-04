@@ -1,10 +1,10 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSelector } from "react-redux";
 import { ShoppingBag } from "lucide-react";
-import { SHOP_NAME } from "@/lib/constants";
 import { signOut, useSession } from "@/lib/auth-client";
 import { selectCartCount } from "@/store/cartSlice";
 import { Button } from "@/components/ui/button";
@@ -41,8 +41,20 @@ export function Header() {
   return (
     <header className="sticky top-0 z-10 bg-cream/90 shadow-[0_1px_0_0_rgba(23,20,15,0.08)] backdrop-blur">
       <div className="mx-auto flex max-w-5xl items-center gap-2 px-4 py-2.5 sm:gap-4 sm:py-3">
-        <Link href="/" className="shrink-0 font-display text-xl font-extrabold lowercase tracking-[-0.02em] sm:text-2xl">
-          {SHOP_NAME}
+        {/* Brand: the shoppie logo (public/shoppie-logo.png, 2736×912
+            wide lockup). h-7 on mobile so the row still fits 360px
+            (the logo is 3:1, so 28px tall = 84px wide — about the same
+            as the old text wordmark), h-10 on desktop. The PNG's cream
+            background matches the header's bg-cream, so it blends. */}
+        <Link href="/" className="shrink-0" aria-label="shoppie — home">
+          <Image
+            src="/shoppie-logo.png"
+            alt="shoppie"
+            width={2736}
+            height={912}
+            priority
+            className="h-7 w-auto sm:h-10"
+          />
         </Link>
         <nav className="flex min-w-0 flex-1 items-center gap-3 text-sm sm:gap-4">
           {links.map((link) => (

@@ -1,9 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useDispatch } from "react-redux";
 import { formatKs } from "@/lib/utils";
 import { trackSchema } from "@/lib/checkout-schema";
 import { useOrdersByPhone } from "@/hooks/useOrders";
+import { showToast } from "@/store/uiSlice";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -11,6 +13,7 @@ import { OrderStatusBadge } from "@/components/ui/order-status-badge";
 
 /** Guest order tracking — enter the phone used at checkout. */
 export default function OrdersPage() {
+  const dispatch = useDispatch();
   const [phoneInput, setPhoneInput] = useState("");
   const [phone, setPhone] = useState("");
   const { data: orders, isLoading, error } = useOrdersByPhone(phone);
@@ -18,6 +21,15 @@ export default function OrdersPage() {
    * ProductFormFields (small text-destructive under the field, cleared
    * when the field is edited). */
   const [fieldError, setFieldError] = useState<string | null>(null);
+
+  // The lookup finished and nothing matched this phone — toast once per
+  // lookup (the inline "No orders found" line below stays as the
+  // persistent copy; the toast is the immediate feedback).
+  useEffect(() => {
+    if (phone !== "" && !isLoading && orders && orders.length === 0) {
+      dispatch(showToast("No orders found for this phone"));
+    }
+  }, [phone, isLoading, orders, dispatch]);
 
   return (
     <div>

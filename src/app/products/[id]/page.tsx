@@ -37,11 +37,11 @@ export default async function ProductPage({
       </div>
       <div>
         <div className="flex items-start gap-2">
-          <h1 className="text-2xl font-bold">{product.name}</h1>
+          <h1 className="font-display text-2xl font-extrabold tracking-[-0.02em]">{product.name}</h1>
           {product.isSample && <Badge className="shrink-0">နမူနာ</Badge>}
         </div>
         <p className="mt-1 text-sm text-muted-foreground">{product.category}</p>
-        <p className="mt-3 text-xl font-semibold">{price}</p>
+        <p className="mt-3 font-display text-xl font-extrabold">{price}</p>
         {product.description && (
           <p className="mt-3 text-muted-foreground">{product.description}</p>
         )}

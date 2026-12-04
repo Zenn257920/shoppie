@@ -3,13 +3,16 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useDispatch } from "react-redux";
 import { signIn } from "@/lib/auth-client";
 import { loginSchema } from "@/lib/auth-schema";
+import { showToast } from "@/store/uiSlice";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 export default function LoginPage() {
   const router = useRouter();
+  const dispatch = useDispatch();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -50,16 +53,19 @@ export default function LoginPage() {
     const { error } = await signIn.email(parsed.data);
     setLoading(false);
     if (error) {
-      setError(error.message ?? "Login failed");
+      const message = error.message ?? "Login failed";
+      setError(message);
+      dispatch(showToast(message));
       return;
     }
+    dispatch(showToast("Logged in"));
     router.push("/");
     router.refresh();
   }
 
   return (
     <div className="mx-auto max-w-sm">
-      <h1 className="mb-4 text-2xl font-bold">Log in</h1>
+      <h1 className="mb-4 font-display text-2xl font-extrabold tracking-[-0.02em]">Log in</h1>
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <div>
           <label className="mb-1 block text-sm font-medium">Email</label>
