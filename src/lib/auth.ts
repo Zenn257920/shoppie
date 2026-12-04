@@ -1,0 +1,52 @@
+import { headers } from "next/headers";
+import { betterAuth } from "better-auth";
+import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { db } from "@/db";
+
+export const auth = betterAuth({
+  database: drizzleAdapter(db, { provider: "pg" }),
+  // Register every origin the shop will live at BEFORE testing auth:
+  // Better Auth rejects a reset link's redirectTo from an untrusted
+  // origin with "Invalid redirectURL" (expense-tracker lesson 2026-12-01).
+  // Add the production domain here before the first Vercel deploy.
+  trustedOrigins: ["http://localhost:3000"],
+  emailAndPassword: {
+    enabled: true,
+    minPasswordLength: 6,
+    // TODO(password-reset): no mail sender is configured yet, so the
+    // reset flow cannot send mail. When Gmail SMTP is added (same
+    // pattern as Smart Ride's src/lib/mail.ts), wire sendResetPassword
+    // here to send the link.
+    sendResetPassword: async () => {
+      throw new Error(
+        "Password reset mail is not configured yet — ask the shop admin to reset it.",
+      );
+    },
+  },
+  user: {
+    additionalFields: {
+      phone: { type: "string", required: false },
+      // NOTE: the key MUST stay `is_admin` (snake_case) — the drizzle
+      // schema property is `is_admin` too, and the adapter looks the
+      // field up by this name (see src/db/schema.ts).
+      is_admin: { type: "boolean", required: false },
+    },
+  },
+  session: {
+    expiresIn: 60 * 60 * 24 * 30,
+  },
+  rateLimit: {
+    enabled: true,
+    window: 60,
+    max: 100,
+    storage: "memory",
+  },
+  secret: process.env.BETTER_AUTH_SECRET,
+  baseURL: process.env.BETTER_AUTH_URL,
+});
+
+/** The signed-in user from the request, or null when logged out. */
+export async function getCurrentUser() {
+  const session = await auth.api.getSession({ headers: await headers() });
+  return session?.user ?? null;
+}
