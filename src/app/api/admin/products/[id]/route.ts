@@ -58,6 +58,7 @@ export async function PATCH(
         color: string;
         stock: number;
         priceOverride: number | null;
+        imageUrl: string | null;
       }[]
     | undefined;
   let variantIdsToDelete: string[] = [];
@@ -90,6 +91,7 @@ export async function PATCH(
         color: v.color,
         stock: v.stock,
         priceOverride: v.priceOverride ?? null,
+        imageUrl: v.imageUrl ?? null,
       });
     }
 
@@ -150,6 +152,7 @@ export async function PATCH(
             color: v.color,
             stock: v.stock,
             priceOverride: v.priceOverride,
+            imageUrl: v.imageUrl,
           })
           .where(eq(variants.id, v.id)));
       } else {
@@ -160,6 +163,7 @@ export async function PATCH(
           color: v.color,
           stock: v.stock,
           priceOverride: v.priceOverride,
+          imageUrl: v.imageUrl,
           createdAt: now,
         }));
       }

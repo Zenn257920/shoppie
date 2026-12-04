@@ -64,6 +64,9 @@ export const productVariantSchema = z.object({
   color: z.string().trim().min(1, "Variant color is required"),
   stock: stockSchema,
   priceOverride: priceOverrideSchema,
+  /** Per-variant photo (admin upload). Null / "" = fall back to the
+   * product photo (storefront shows the နမူနာ badge then, §17). */
+  imageUrl: imageUrlSchema,
 });
 
 export const productFormSchema = z.object({

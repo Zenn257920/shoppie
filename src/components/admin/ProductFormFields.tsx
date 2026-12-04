@@ -51,6 +51,7 @@ export interface ProductFormInitial {
     color: string;
     stock: number;
     priceOverride: number | null;
+    imageUrl?: string | null;
   }[];
 }
 
@@ -60,6 +61,8 @@ interface VariantRow {
   color: string;
   stock: string;
   priceOverride: string;
+  /** Per-variant photo URL (null = fall back to the product photo). */
+  imageUrl: string | null;
 }
 
 const emptyRow = (): VariantRow => ({
@@ -67,6 +70,7 @@ const emptyRow = (): VariantRow => ({
   color: "",
   stock: "",
   priceOverride: "",
+  imageUrl: null,
 });
 
 function initialRows(initial: ProductFormInitial): VariantRow[] {
@@ -82,6 +86,7 @@ function initialRows(initial: ProductFormInitial): VariantRow[] {
       v.priceOverride === null || v.priceOverride === undefined
         ? ""
         : String(v.priceOverride),
+    imageUrl: v.imageUrl ?? null,
   }));
 }
 
@@ -127,6 +132,10 @@ export function ProductFormFields({
 }: ProductFormFieldsProps) {
   const dispatch = useDispatch();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  /** One hidden file input shared by all variant rows — the target row
+   * index is stored in a ref when its Upload button is clicked. */
+  const variantFileInputRef = useRef<HTMLInputElement>(null);
+  const variantUploadTargetRef = useRef<number | null>(null);
 
   // The current category stays selectable even when it is not one of
   // the four standard ones (see CATEGORY_OPTIONS above).
@@ -147,6 +156,12 @@ export function ProductFormFields({
     initial.imageUrl ?? null,
   );
   const [uploading, setUploading] = useState(false);
+  /** Index of the variant row whose photo is uploading (null = none).
+   * While set, variant rows can't be added/removed (indexes must not
+   * shift under the in-flight upload) and submit is disabled. */
+  const [uploadingVariant, setUploadingVariant] = useState<number | null>(
+    null,
+  );
   const [variants, setVariants] = useState<VariantRow[]>(() =>
     initialRows(initial),
   );
@@ -216,6 +231,37 @@ export function ProductFormFields({
     }
   }
 
+  /**
+   * Per-variant photo upload — the same route + rules as the product
+   * photo (POST /api/admin/upload-image: admin only, JPG/PNG/WebP,
+   * max 5 MB, Blob in production / local public/uploads in dev). The
+   * URL lands on that variant row only; saving the form writes it to
+   * variants.image_url via the shared schema.
+   */
+  async function handleVariantImageSelect(file: File | undefined) {
+    const target = variantUploadTargetRef.current;
+    if (!file || target === null) return;
+    setError(null);
+    setUploadingVariant(target);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const res = await fetch("/api/admin/upload-image", {
+        method: "POST",
+        body: form,
+      });
+      const data = (await res.json()) as { url?: string; error?: string };
+      if (!res.ok) throw new Error(data.error ?? "Image upload failed");
+      updateVariant(target, { imageUrl: data.url ?? null });
+    } catch (e) {
+      const message = e instanceof Error ? e.message : "Image upload failed";
+      setError(message);
+      dispatch(showErrorToast(message));
+    } finally {
+      setUploadingVariant(null);
+    }
+  }
+
   function reset() {
     setName("");
     setDescription("");
@@ -224,6 +270,8 @@ export function ProductFormFields({
     setImageUrl(null);
     setVariants([emptyRow(), emptyRow()]);
     if (fileInputRef.current) fileInputRef.current.value = "";
+    if (variantFileInputRef.current)
+      variantFileInputRef.current.value = "";
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -241,6 +289,7 @@ export function ProductFormFields({
         stock: v.stock.trim() === "" ? 0 : Number(v.stock),
         priceOverride:
           v.priceOverride.trim() === "" ? null : Number(v.priceOverride),
+        imageUrl: v.imageUrl,
       }))
       .filter((v) => v.size !== "" || v.color !== "");
 
@@ -477,7 +526,9 @@ export function ProductFormFields({
                   variant="ghost"
                   size="sm"
                   className="w-full sm:w-auto"
-                  disabled={variants.length <= 1}
+                  disabled={
+                    variants.length <= 1 || uploadingVariant !== null
+                  }
                   onClick={() =>
                     setVariants((rows) => rows.filter((_, j) => j !== i))
                   }
@@ -490,6 +541,50 @@ export function ProductFormFields({
                   {variantErrors(i).join(" · ")}
                 </p>
               )}
+              {/* Per-variant photo: thumbnail + upload / remove. No photo
+                  = the product photo is used on the storefront (with the
+                  နမူနာ badge, DESIGN.md §17). */}
+              <div className="flex flex-wrap items-center gap-3">
+                {v.imageUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={v.imageUrl}
+                    alt={`Variant ${i + 1} photo preview`}
+                    className="h-16 w-16 rounded-xl bg-cream object-contain p-1"
+                  />
+                ) : (
+                  <span className="text-xs text-muted-foreground">
+                    No variant photo — product photo will be used
+                  </span>
+                )}
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={uploadingVariant !== null}
+                  onClick={() => {
+                    variantUploadTargetRef.current = i;
+                    variantFileInputRef.current?.click();
+                  }}
+                >
+                  {uploadingVariant === i
+                    ? "Uploading…"
+                    : v.imageUrl
+                      ? "Change photo"
+                      : "Upload photo"}
+                </Button>
+                {v.imageUrl && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={uploadingVariant !== null}
+                    onClick={() => updateVariant(i, { imageUrl: null })}
+                  >
+                    Remove photo
+                  </Button>
+                )}
+              </div>
             </Fragment>
           ))}
         </div>
@@ -498,10 +593,24 @@ export function ProductFormFields({
           variant="secondary"
           size="sm"
           className="mt-2 w-full sm:w-auto"
+          disabled={uploadingVariant !== null}
           onClick={() => setVariants((rows) => [...rows, emptyRow()])}
         >
           Add variant
         </Button>
+        {/* Shared by all variant rows — the target row is set when its
+            Upload button is clicked (see variantUploadTargetRef). */}
+        <input
+          ref={variantFileInputRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          className="hidden"
+          onChange={(e) => {
+            handleVariantImageSelect(e.target.files?.[0]);
+            // Reset so the same file can be picked again.
+            e.target.value = "";
+          }}
+        />
       </div>
 
       {error && <p className="text-sm font-bold text-destructive">{error}</p>}
@@ -509,7 +618,7 @@ export function ProductFormFields({
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
         <Button
           type="submit"
-          disabled={submitting || uploading}
+          disabled={submitting || uploading || uploadingVariant !== null}
           className="w-full sm:w-auto"
         >
           {submitting ? busyLabel : submitLabel}

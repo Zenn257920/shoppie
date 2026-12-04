@@ -69,9 +69,9 @@ export async function POST(req: Request) {
     color: v.color,
     stock: v.stock,
     priceOverride: v.priceOverride ?? null,
-    // Admin forms don't set a variant photo yet — null falls back to
-    // the product photo (DESIGN.md §17).
-    imageUrl: null,
+    // Per-variant photo from the admin form (null falls back to the
+    // product photo, DESIGN.md §17).
+    imageUrl: v.imageUrl ?? null,
     createdAt: now,
   }));
   await db.batch([

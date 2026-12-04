@@ -447,10 +447,10 @@ export default function CheckoutPage() {
           <div>
             {/* The transfer steps, in order, before the buyer transfers:
                 amount + recipient + screenshot step + verification time
-                + refund rule (the last two are not set yet — the
-                component says so). The amount includes the delivery
-                fee, because the buyer sees the fee-inclusive total in
-                the summary above first. */}
+                + refund rule (confirmed 2026-12-05: proof verified
+                within 1 hour of upload, full refund if undeliverable).
+                The amount includes the delivery fee, because the buyer
+                sees the fee-inclusive total in the summary above first. */}
             <PrepaidPaymentExplainer
               method={paymentMethod as "kbzpay" | "wavepay"}
               total={total}

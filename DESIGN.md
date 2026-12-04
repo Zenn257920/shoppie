@@ -502,9 +502,8 @@ the first): §8's no-new-dependency rule still applies to everything else.
 
 ## 17. Variant photos (added 2026-12-04)
 
-`variants.image_url` (nullable, migration `drizzle/0002` — **not yet
-applied to production**; run `npm run db:push` from the laptop before
-this code goes live, or product queries 500 on the missing column).
+`variants.image_url` (nullable, migration `drizzle/0002` — applied to
+production 2026-12-04).
 The product detail's main image follows the picked variant
 (`src/components/shop/ProductDetail.tsx`):
 - Variant photo set → it shows as the main image, no badge.
@@ -517,7 +516,13 @@ The product detail's main image follows the picked variant
   else the product photo.
 - Photos follow §9 (real photos only, transparent PNG, 800×1000). One
   photo per colour is enough — set the same file on every size row of
-  that colour (admin variant-photo upload does not exist yet).
+  that colour. Photos are set in the admin product form
+  (`src/components/admin/ProductFormFields.tsx`): each variant row has
+  its own Upload / Change / Remove photo control (JPG/PNG/WebP ≤5 MB,
+  same `/api/admin/upload-image` route as the product photo, thumbnail
+  preview in the row). Removing a photo sets `image_url` back to null
+  (product-photo fallback + နမူနာ badge). The value is saved with the
+  product through the shared Zod schema (`productVariantSchema`).
 
 ## 18. Delivery + payment info (added 2026-12-04)
 
@@ -529,8 +534,12 @@ and the prepaid explainer on checkout when KBZPay / WavePay is picked
   5,000 Ks per order, Yangon city (33 YCDC townships) within 2 days of
   confirmation, the other 8 major cities within 1 week. The info block
   states them as fact.
-- **Still never invent a value:** verification time and the refund
-  rule are NOT decided — each is shown as "မသတ်မှတ်ရသေးပါ".
+- **Verification time + refund rule are CONFIRMED (Kaung,
+  2026-12-05):** proof verified within 1 hour of upload
+  ("proof တင်ပြီးနောက် ၁ နာရီအတွင်း"); full refund if the order
+  cannot be delivered ("အော်ဒါမပို့နိုင်ပါက ပေးထားတဲ့ငွေ
+  အပြည့်ပြန်အမ်းမည်"). Nothing is shown as "မသတ်မှတ်ရသေးပါ" for
+  these two any more.
 - Confirmed facts used: payment methods (COD / KBZPay / WavePay),
   transfer recipient + phone (`WALLET_PAYMENT_RECIPIENT` /
   `WALLET_PAYMENT_PHONE`), proof required for KBZPay / WavePay (JPG /

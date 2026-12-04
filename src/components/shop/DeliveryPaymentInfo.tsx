@@ -20,8 +20,9 @@ import {
  * 2026-12-04) and come from src/lib/delivery-zones.ts — the single
  * place to edit them: 5,000 Ks per order, Yangon city (33 YCDC
  * townships) within 2 days of confirmation, the other 8 major cities
- * within 1 week. Verification time and the refund rule are still NOT
- * decided, so those stay "မသတ်မှတ်ရသေးပါ" (DESIGN.md §18/§19).
+ * within 1 week. Verification time and the refund rule are CONFIRMED
+ * (Kaung, 2026-12-05): proof verified within 1 hour of upload; full
+ * refund if the order cannot be delivered (DESIGN.md §18/§19).
  *
  * Language: Burmese — this is explanatory text for Myanmar buyers.
  * Method names (KBZPay / WavePay / COD) stay as-is.
@@ -124,11 +125,11 @@ export function PrepaidPaymentExplainer({
       </ol>
       <p className="mt-2 text-muted-foreground">
         ငွေလွှဲအတည်ပြုချိန် —{" "}
-        <span className="font-bold text-ink">မသတ်မှတ်ရသေးပါ</span>
+        <span className="font-bold text-ink">proof တင်ပြီးနောက် ၁ နာရီအတွင်း</span>
       </p>
       <p className="mt-1 text-muted-foreground">
-        ငွေပြန်အမ်းခြင်း — အော်ဒါမပို့နိုင်ပါက ငွေပြန်အမ်းမည့်စည်းမျဉ်း{" "}
-        <span className="font-bold text-ink">မသတ်မှတ်ရသေးပါ</span>။
+        ငွေပြန်အမ်းခြင်း —{" "}
+        <span className="font-bold text-ink">အော်ဒါမပို့နိုင်ပါက ပေးထားတဲ့ငွေ အပြည့်ပြန်အမ်းမည်</span>။
         ဆိုင်ကို{" "}
         <a
           className="font-bold text-ink underline"

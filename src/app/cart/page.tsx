@@ -221,8 +221,8 @@ export default function CartPage() {
           </div>
           {/* Delivery areas / fee / time, before the buyer heads to
               checkout — see DeliveryPaymentInfo (verification time and
-              the refund rule are still not set, so they stay
-              မသတ်မှတ်ရသေးပါ, never guessed). */}
+              the refund rule confirmed 2026-12-05: proof verified
+              within 1 hour of upload, full refund if undeliverable). */}
           <div className="mt-4">
             <DeliveryInfo />
           </div>
