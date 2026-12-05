@@ -98,3 +98,37 @@ export function AuthLoading({ mode }: { mode: AuthMode }) {
     </div>
   );
 }
+
+/**
+ * CardFormLoading — the loading state for the small 420px form-card
+ * pages (/forgot-password, /reset-password). Same shell as those pages
+ * (white rounded-[30px] card, p-6/sm:p-8) with skeleton blocks where
+ * the heading, fields and submit pill sit — so navigation to them
+ * never flashes the root HOME skeleton, the same reason /login and
+ * /register have their own loading.tsx (see AuthLoading above).
+ */
+export function CardFormLoading({
+  fields,
+  label,
+}: {
+  fields: number;
+  label: string;
+}) {
+  return (
+    <div
+      data-testid="card-form-loading"
+      role="status"
+      aria-label={label}
+      className="mx-auto w-full max-w-[420px] rounded-[30px] bg-white p-6 shadow-[0_20px_60px_rgba(23,20,15,0.15)] sm:p-8"
+    >
+      <div className="space-y-4">
+        <Skeleton className="h-8 w-48 rounded-lg" />
+        <Skeleton className="h-4 w-full rounded" />
+        {Array.from({ length: fields }).map((_, i) => (
+          <Skeleton key={i} className="h-12 rounded-lg bg-muted" />
+        ))}
+        <Skeleton className="h-12 w-full rounded-full bg-ink" />
+      </div>
+    </div>
+  );
+}

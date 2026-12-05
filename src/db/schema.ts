@@ -5,6 +5,7 @@ import {
   pgTable,
   text,
   timestamp,
+  unique,
   uuid,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
@@ -113,6 +114,45 @@ export const variants = pgTable("variants", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 }, (table) => [check("variants_stock_nonnegative", sql`${table.stock} >= 0`)]);
 
+/**
+ * Payment proofs (KBZPay / WavePay screenshots) — PRIVATE (Fix 1,
+ * 2026-12-05). One row per upload. The file itself lives in private
+ * storage only (src/lib/proof-storage.ts — a private Vercel Blob
+ * store in production, a non-public local dir in dev/test); the row
+ * holds only the storage key, never a public URL.
+ *
+ * `orderId` is set when the proof is attached to an order at
+ * checkout. It is UNIQUE, so one proof can back at most one order —
+ * the DB-level single-use guard: two concurrent checkouts claiming
+ * the same proof race on `order_id IS NULL`, and only one wins.
+ * NULL = uploaded but not yet attached to any order.
+ */
+export const proofs = pgTable(
+  "proofs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    // Set when the proof is attached to an order at checkout. UNIQUE
+    // so a proof can back at most one order — the DB-level single-use
+    // guard. Plain uuid, NO foreign key to orders BY DESIGN: the
+    // claim (UPDATE … SET order_id = <new order id>) runs BEFORE the
+    // order row exists, so an FK would reject every claim. A dangling
+    // order_id (order deleted, or a crash between claim and insert)
+    // only ever makes the proof stay "used", never reusable — the
+    // safe direction. See src/lib/proofs.ts.
+    orderId: uuid("order_id"),
+    // Blob pathname (private store) or relative path in the local
+    // private dir — never a public URL, never a client filename.
+    storageKey: text("storage_key").notNull(),
+    contentType: text("content_type").notNull(),
+    sizeBytes: integer("size_bytes").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [unique("proofs_order_id_unique").on(table.orderId)],
+);
+
 export const orders = pgTable("orders", {
   id: uuid("id").primaryKey().defaultRandom(),
   // Null = guest checkout (customer details are on the order itself).
@@ -129,7 +169,20 @@ export const orders = pgTable("orders", {
   // cod | kbzpay | wavepay
   paymentMethod: text("payment_method").notNull(),
   // URL of the uploaded payment proof (KBZPay/WavePay only, v1).
+  // LEGACY: public Blob / local-upload URLs from before proofs went
+  // private (Fix 1, 2026-12-05). New orders leave this NULL and use
+  // paymentProofId instead; see docs/proof-migration-plan.md for
+  // moving the old rows to private storage. Never write a new public
+  // URL here.
   paymentProofUrl: text("payment_proof_url"),
+  // The private proof backing this order (proofs table). Null for COD
+  // orders and for legacy orders whose proof still lives at
+  // paymentProofUrl above. Plain uuid, no FK: proofs and orders
+  // reference each other, and a two-way FK makes TypeScript's table
+  // inference circular (TS7022) — the proof → order link is the one
+  // enforced by the DB (proofs.order_id, UNIQUE). The app always
+  // verifies the proof row exists before using this id.
+  paymentProofId: uuid("payment_proof_id"),
   // Total in Ks, snapshotted at checkout (price + delivery fee).
   totalAmount: integer("total_amount").notNull(),
   createdAt: timestamp("created_at").notNull().defaultNow(),

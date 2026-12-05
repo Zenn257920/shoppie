@@ -8,9 +8,10 @@ import { isDeliverableZone } from "@/lib/delivery-zones";
  *
  * - checkoutSchema: the customer details of a checkout. Field names are
  *   the form's names; the API route maps its body (customerName /
- *   customerPhone / paymentProofUrl) onto them before parsing. The proof
+ *   customerPhone / paymentProofId) onto them before parsing. The proof
  *   refine mirrors src/lib/constants.ts: KBZPay / WavePay need a payment
- *   proof screenshot, COD does not. The cart items themselves are
+ *   proof screenshot, COD does not. The proof is a proofId (uuid) from
+ *   /api/upload-proof — never a URL. The cart items themselves are
  *   validated in the route (the stock checks live there).
  */
 
@@ -37,10 +38,11 @@ export const checkoutSchema = z
     paymentMethod: z.enum(["cod", "kbzpay", "wavepay"], {
       error: "Choose a payment method",
     }),
-    /** The uploaded proof URL on the server; on the client, the chosen
-     * file's name is passed as a presence marker (the real URL only
-     * exists after the upload). */
-    proofUrl: z.string().trim().nullish(),
+    /** The uploaded proof's id (uuid) from /api/upload-proof — the
+     * server verifies it belongs to the buyer and is still unused.
+     * On the client, null until the screenshot is uploaded (the
+     * upload happens before submit, so the real id is validated). */
+    proofId: z.string().uuid().nullish(),
   })
   .refine((values) => isDeliverableZone(values.deliveryZone), {
     message: "ဤဒေသသို့ လောလောဆယ် မပို့ဆောင်နိုင်သေးပါ",
@@ -49,10 +51,10 @@ export const checkoutSchema = z
   .refine(
     (values) =>
       values.paymentMethod === "cod" ||
-      (typeof values.proofUrl === "string" && values.proofUrl.trim() !== ""),
+      (typeof values.proofId === "string" && values.proofId.trim() !== ""),
     {
       message: "Payment proof is required for KBZPay / WavePay",
-      path: ["proofUrl"],
+      path: ["proofId"],
     },
   );
 

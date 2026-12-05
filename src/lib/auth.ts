@@ -2,6 +2,7 @@ import { headers } from "next/headers";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { db } from "@/db";
+import { sendResetPasswordEmail } from "@/lib/mail";
 
 export const auth = betterAuth({
   database: drizzleAdapter(db, { provider: "pg" }),
@@ -19,14 +20,17 @@ export const auth = betterAuth({
     enabled: true,
     // Matches the register form's Zod rule (auth-schema.ts) — 8+ chars.
     minPasswordLength: 8,
-    // TODO(password-reset): no mail sender is configured yet, so the
-    // reset flow cannot send mail. When Gmail SMTP is added (same
-    // pattern as Smart Ride's src/lib/mail.ts), wire sendResetPassword
-    // here to send the link.
-    sendResetPassword: async () => {
-      throw new Error(
-        "Password reset mail is not configured yet — ask the shop admin to reset it.",
-      );
+    // Reset links live 1 hour (Better Auth's default, stated
+    // explicitly) and are single-use — the verification token is
+    // deleted after a successful reset. The link is emailed via
+    // Gmail SMTP (src/lib/mail.ts, same pattern as Smart Ride /
+    // the expense tracker). Requests are covered by the rateLimit
+    // below; the forgot-password page always shows the same
+    // confirmation message whether or not the email exists, so an
+    // address can never be probed for an account.
+    resetPasswordTokenExpiresIn: 60 * 60,
+    sendResetPassword: async ({ user, url }) => {
+      await sendResetPasswordEmail(user.email, url);
     },
   },
   user: {

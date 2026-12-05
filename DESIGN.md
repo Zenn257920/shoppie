@@ -454,9 +454,18 @@ Nunito).
   (person / envelope / phone / padlock). Validation, toasts, loading
   states and the Better Auth calls are unchanged from the old separate
   forms.
-- There is deliberately NO "Forgot Password?" link: shoppie has no
-  /forgot-password route and password-reset mail is not configured (see
-  AGENTS.md TODOs) — that is a separate feature, not part of this card.
+- **Forgot password (Fix 3, 2026-12-05):** the login form has a
+  "Forgot password?" link under the password field → `/forgot-password`
+  (email form, same confirmation message whether or not the email has
+  an account) → Better Auth emails a link valid 1 hour, single-use →
+  `/reset-password?token=…` (expired/used links show the expired
+  message, never the form). Mail is Gmail SMTP (`src/lib/mail.ts`).
+- **Show/hide password (2026-12-05):** both password fields have an
+  eye toggle (Lucide Eye/EyeOff) at the right end, in the exact spot
+  and size of the static padlock icon it replaces on password fields.
+  It is a `type="button"` button (never submits) with a changing
+  aria-label ("Show password" / "Hide password"); toggling flips the
+  input type password ↔ text with no layout shift.
 - Loading state (`src/components/shop/AuthLoading.tsx`, used by
   `src/app/login/loading.tsx` and `src/app/register/loading.tsx`, added
   2026-12-05): a static mirror of this card (brand block + 850×550 white
@@ -608,3 +617,39 @@ and the prepaid explainer on checkout when KBZPay / WavePay is picked
   are never confused. Changing the size clears a colour that is no
   longer valid, and Add to cart stays disabled until a valid variant
   is chosen.
+- **Delivery fee + ETA on product detail (Fix 2, 2026-12-05):** the
+  detail page shows one short line under the stock line — "ပို့ခ
+  တစ်အော်ဒါ 5,000 Ks · ရန်ကုန်မြို့တွင်း ၂ ရက်အတွင်း၊ အခြားမြို့ကြီးများ
+  ၁ ပတ်အတွင်း" — from the same `delivery-zones.ts` constants as the
+  cart/checkout blocks. No zone is picked yet on a product page, so
+  both ETAs are shown roughly, never a per-item fee and never a promise
+  for an unlisted area.
+
+## 20. Private payment proofs (added 2026-12-05 — Fix 1)
+
+- **Proofs are private, end to end.** Upload (`POST /api/upload-proof`)
+  checks the session BEFORE reading the body, ties the proof to the
+  session user (`proofs.user_id`), sniffs real JPG/PNG/WebP magic
+  bytes (not the declared MIME type or filename), enforces 5 MB, and
+  stores with a server-generated UUID filename. It returns
+  `{ proofId }` — never a URL.
+- **Storage:** a private Vercel Blob store in production
+  (`PROOF_BLOB_READ_WRITE_TOKEN`, `access: "private"` — the public
+  product-photo store's token is never used for proofs, because a
+  private put to a public store is rejected); a non-public local dir
+  (`.data/proofs/`, gitignored) in dev/test only. No private backend
+  → the upload is rejected (503), never stored publicly.
+- **Single use, by DB design:** `proofs.order_id` is UNIQUE. Checkout
+  claims the proof (`UPDATE … WHERE order_id IS NULL`) before the
+  atomic order batch; a concurrent second checkout with the same
+  proofId loses the claim and gets 409. A failed order releases the
+  claim so the same proof can be retried.
+- **Viewing:** `GET /api/proofs/[id]` streams the bytes to the proof's
+  owner or an admin only, with `Cache-Control: private, no-store`.
+  Anyone else (including another customer) gets the same 404 as a
+  missing proof. Uploading a proof never marks an order Paid — the
+  order stays pending until an admin confirms it. COD is untouched.
+- **Legacy rows:** orders placed before this change keep their public
+  `payment_proof_url`; the admin page links those the old way and the
+  new route for the rest. Moving them is a separate, planned job —
+  see `docs/proof-migration-plan.md` (plan only, nothing deleted).

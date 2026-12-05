@@ -36,6 +36,15 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
+/** Link to a proof: the private /api/proofs/[id] route for new
+ * orders (owner/admin only — the file has no public URL); the old
+ * public URL for legacy rows until they are migrated
+ * (docs/proof-migration-plan.md). */
+function proofHref(order: OrderWithItems): string | null {
+  if (order.paymentProofId) return `/api/proofs/${order.paymentProofId}`;
+  return order.paymentProofUrl ?? null;
+}
+
 /** Global search: order id, customer, phone, address, payment, items, status. */
 const orderFilterFn: FilterFn<OrderWithItems> = (row, _columnId, query) => {
   const o = row.original;
@@ -152,9 +161,9 @@ export default function AdminOrdersPage() {
                 {new Date(o.createdAt).toLocaleString()}
               </p>
               <p className="text-muted-foreground">{o.paymentMethod}</p>
-              {o.paymentProofUrl && (
+              {proofHref(o) && (
                 <a
-                  href={o.paymentProofUrl}
+                  href={proofHref(o) as string}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="font-bold underline"
@@ -284,10 +293,10 @@ export default function AdminOrdersPage() {
           <p className="break-all text-muted-foreground">
             Order {order.id}
           </p>
-          {order.paymentProofUrl && (
+          {proofHref(order) && (
             <p>
               <a
-                href={order.paymentProofUrl}
+                href={proofHref(order) as string}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="font-bold underline"
@@ -316,10 +325,10 @@ export default function AdminOrdersPage() {
           {new Date(o.createdAt).toLocaleString()} · {o.paymentMethod} ·{" "}
           {o.deliveryAddress}
         </p>
-        {o.paymentProofUrl && (
+        {proofHref(o) && (
           <p className="mt-1 text-sm">
             <a
-              href={o.paymentProofUrl}
+              href={proofHref(o) as string}
               target="_blank"
               rel="noopener noreferrer"
               className="font-bold underline"

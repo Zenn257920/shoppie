@@ -35,8 +35,10 @@ export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
 // KBZPay / WavePay need a payment proof screenshot; COD does not.
 export const PAYMENT_PROOF_REQUIRED: PaymentMethod[] = ["kbzpay", "wavepay"];
 
-// Payment proof uploads (v1): images only, max 5 MB. Storage is
-// Vercel Blob when configured (src/lib/blob-storage.ts), otherwise local
-// files under public/uploads (dev fallback only).
+// Payment proof uploads: images only, max 5 MB. Storage is PRIVATE
+// only (src/lib/proof-storage.ts) — a private Vercel Blob store in
+// production, a non-public local dir in dev/test. A proof that cannot
+// be stored privately is rejected, never put in public/uploads.
+// Product photos keep their own public storage (blob-storage.ts).
 export const MAX_PROOF_FILE_MB = 5;
 export const PROOF_ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/webp"];

@@ -6,6 +6,11 @@ import {
   type ProductWithVariants,
   type VariantRow,
 } from "@/lib/utils";
+import {
+  DELIVERY_FEE_PER_ORDER_KYATS,
+  OTHER_CITIES_ETA,
+  YANGON_CITY_ETA,
+} from "@/lib/delivery-zones";
 import { VariantPicker } from "@/components/shop/VariantPicker";
 import { productPastel } from "@/components/shop/ProductCard";
 import { Badge } from "@/components/ui/badge";
@@ -85,6 +90,15 @@ export function ProductDetail({ product }: { product: ProductWithVariants }) {
           {product.totalStock > 0
             ? `${product.totalStock} in stock`
             : "Out of stock"}
+        </p>
+        {/* Delivery fee + ETA, before checkout (DESIGN.md §19): the
+            fee is per order, never per item. No zone is picked on a
+            product page yet, so both ETAs are shown roughly — never a
+            promise for an unlisted area. */}
+        <p className="mt-2 text-sm text-muted-foreground">
+          ပို့ခ တစ်အော်ဒါ {formatKs(DELIVERY_FEE_PER_ORDER_KYATS)} ·{" "}
+          ရန်ကုန်မြို့တွင်း {YANGON_CITY_ETA}၊ အခြားမြို့ကြီးများ{" "}
+          {OTHER_CITIES_ETA}
         </p>
         <VariantPicker
           product={product}

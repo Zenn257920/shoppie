@@ -1,14 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
-import { inArray, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { db } from "@/db";
-import { orderItems, orders, products, variants } from "@/db/schema";
+import { orderItems, orders, products, proofs, variants } from "@/db/schema";
 import { AVAILABLE_PAYMENT_METHODS } from "@/lib/constants";
 import { getDeliveryZone } from "@/lib/delivery-zones";
 import { variantPrice } from "@/lib/utils";
 import { checkoutSchema } from "@/lib/checkout-schema";
 import { getCurrentUser } from "@/lib/auth";
+import { claimProofForOrder, releaseProofClaim } from "@/lib/proofs";
 
 interface CheckoutItem {
   variantId: string;
@@ -24,6 +25,13 @@ interface CheckoutItem {
  *
  * Neon HTTP batch runs the writes atomically. The database stock constraint
  * rejects a simultaneous checkout that would make stock negative.
+ *
+ * KBZPay / WavePay attach a payment proof by proofId (never a URL):
+ * the proof must belong to the session user and be unclaimed, and the
+ * claim (proofs.order_id, UNIQUE) runs before the batch so two
+ * concurrent checkouts cannot reuse one proof — see src/lib/proofs.ts.
+ * Uploading a proof alone never marks anything Paid; the order is
+ * created pending and only an admin confirms it.
  */
 export async function POST(req: NextRequest) {
   let body: {
@@ -32,7 +40,7 @@ export async function POST(req: NextRequest) {
     deliveryAddress?: string;
     deliveryZone?: string;
     paymentMethod?: string;
-    paymentProofUrl?: string;
+    paymentProofId?: string;
     items?: CheckoutItem[];
   };
   try {
@@ -63,7 +71,7 @@ export async function POST(req: NextRequest) {
     deliveryAddress: body.deliveryAddress ?? "",
     deliveryZone: body.deliveryZone ?? "",
     paymentMethod: body.paymentMethod ?? "",
-    proofUrl: body.paymentProofUrl ?? null,
+    proofId: body.paymentProofId ?? null,
   });
   if (!parsed.success) {
     return NextResponse.json(
@@ -88,7 +96,7 @@ export async function POST(req: NextRequest) {
   if (!AVAILABLE_PAYMENT_METHODS.includes(paymentMethod)) {
     return NextResponse.json({ error: "This payment method is not available yet" }, { status: 400 });
   }
-  const paymentProofUrl = parsed.data.proofUrl ?? null;
+  const proofId = parsed.data.proofId ?? null;
   const items = body.items ?? [];
 
   if (!Array.isArray(items) || items.length === 0) {
@@ -175,6 +183,51 @@ export async function POST(req: NextRequest) {
   }
 
   const orderId = randomUUID();
+
+  // KBZPay / WavePay: the proof must exist, belong to this account,
+  // and not be attached to another order already. This check runs
+  // AFTER the stock/total validation above, so a checkout that fails
+  // validation never burns the proof.
+  if (proofId) {
+    const [proof] = await db
+      .select()
+      .from(proofs)
+      .where(eq(proofs.id, proofId))
+      .limit(1);
+    if (!proof || proof.userId !== sessionUser.id) {
+      return NextResponse.json(
+        { error: "Payment proof is invalid. Please re-upload the screenshot." },
+        { status: 400 },
+      );
+    }
+    if (proof.orderId) {
+      return NextResponse.json(
+        { error: "This payment proof was already used for another order." },
+        { status: 409 },
+      );
+    }
+  }
+
+  // Claim the proof BEFORE the order batch: the claim only matches
+  // while order_id is still NULL, so two concurrent checkouts with
+  // the same proofId race on this one UPDATE and only one wins (the
+  // loser gets 409 below). The order insert then carries the proof in
+  // the same atomic batch as the stock decrement.
+  let claimedProof = false;
+  if (proofId) {
+    claimedProof = await claimProofForOrder({
+      proofId,
+      userId: sessionUser.id,
+      orderId,
+    });
+    if (!claimedProof) {
+      return NextResponse.json(
+        { error: "This payment proof was already used for another order." },
+        { status: 409 },
+      );
+    }
+  }
+
   try {
     const [created] = await db.batch([
       db.insert(orders).values({
@@ -186,7 +239,7 @@ export async function POST(req: NextRequest) {
         deliveryZone: zone.id,
         status: "pending",
         paymentMethod,
-        paymentProofUrl,
+        paymentProofId: proofId,
         totalAmount: total,
       }).returning(),
       ...lines.map((line) =>
@@ -211,6 +264,13 @@ export async function POST(req: NextRequest) {
     revalidateTag("my-orders");
     return NextResponse.json({ order: created[0] }, { status: 201 });
   } catch (error) {
+    // The order failed after the proof was claimed — release the
+    // claim so the same proof can be used on a retry. The release
+    // only matches this order id, so a successful order can never
+    // lose its proof to a late failure path.
+    if (claimedProof && proofId) {
+      await releaseProofClaim({ proofId, orderId }).catch(() => null);
+    }
     console.error("Checkout failed", error);
     return NextResponse.json({ error: "Could not place order. Please refresh your cart and try again." }, { status: 409 });
   }

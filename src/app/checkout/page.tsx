@@ -102,6 +102,10 @@ export default function CheckoutPage() {
   const [address, setAddress] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cod");
   const [proofFile, setProofFile] = useState<File | null>(null);
+  /** The uploaded proof's id from /api/upload-proof (null until the
+   * screenshot is uploaded). Kept across a failed submit so a retry
+   * reuses the same proof instead of uploading twice. */
+  const [proofId, setProofId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [placing, setPlacing] = useState(false);
   const [placedOrderId, setPlacedOrderId] = useState<string | null>(null);
@@ -149,29 +153,16 @@ export default function CheckoutPage() {
     }
     // noValidate on the form (below) lets Zod be the only validator —
     // the browser's own required checks would otherwise fire first and
-    // the per-field messages would never show. proofUrl gets the chosen
-    // file's name as a presence marker — the real URL only exists after
-    // the upload below.
-    const parsed = checkoutSchema.safeParse({
-      name,
-      phone,
-      deliveryAddress: address,
-      deliveryZone: zoneId ?? "",
-      paymentMethod,
-      proofUrl: proofFile?.name ?? null,
-    });
-    if (!parsed.success) {
-      const errs: Record<string, string> = {};
-      for (const issue of parsed.error.issues) {
-        errs[String(issue.path[0])] ??= issue.message;
-      }
-      setFieldErrors(errs);
-      return;
-    }
+    // the per-field messages would never show.
     setPlacing(true);
     try {
-      let paymentProofUrl: string | undefined;
-      if (proofFile) {
+      // The proof screenshot is uploaded BEFORE the form validates:
+      // the schema needs the real proofId (uuid), which only exists
+      // after the upload. A failed validation leaves the uploaded
+      // proof in `proofId` (unclaimed, owned by this account), so
+      // fixing the form and resubmitting reuses it — no second upload.
+      let currentProofId = proofId;
+      if (needsProof && proofFile && !currentProofId) {
         const form = new FormData();
         form.append("file", proofFile);
         const upRes = await fetch("/api/upload-proof", {
@@ -180,7 +171,24 @@ export default function CheckoutPage() {
         });
         const upJson = await upRes.json();
         if (!upRes.ok) throw new Error(upJson.error ?? "Proof upload failed");
-        paymentProofUrl = upJson.url as string;
+        currentProofId = upJson.proofId as string;
+        setProofId(currentProofId);
+      }
+      const parsed = checkoutSchema.safeParse({
+        name,
+        phone,
+        deliveryAddress: address,
+        deliveryZone: zoneId ?? "",
+        paymentMethod,
+        proofId: currentProofId,
+      });
+      if (!parsed.success) {
+        const errs: Record<string, string> = {};
+        for (const issue of parsed.error.issues) {
+          errs[String(issue.path[0])] ??= issue.message;
+        }
+        setFieldErrors(errs);
+        return;
       }
       const res = await fetch("/api/checkout", {
         method: "POST",
@@ -193,7 +201,7 @@ export default function CheckoutPage() {
           deliveryAddress: parsed.data.deliveryAddress,
           deliveryZone: parsed.data.deliveryZone,
           paymentMethod: parsed.data.paymentMethod,
-          paymentProofUrl,
+          paymentProofId: currentProofId ?? undefined,
           items: items.map((i) => ({
             variantId: i.variantId,
             quantity: i.quantity,
@@ -464,13 +472,16 @@ export default function CheckoutPage() {
               accept="image/jpeg,image/png,image/webp"
               onChange={(e) => {
                 setProofFile(e.target.files?.[0] ?? null);
-                clearFieldError("proofUrl");
+                // A new file needs a new upload — the old proofId
+                // belongs to the previous screenshot.
+                setProofId(null);
+                clearFieldError("proofId");
               }}
               className="w-full rounded-xl border border-ink/15 bg-white px-3 py-2"
             />
-            {fieldErrors.proofUrl && (
+            {fieldErrors.proofId && (
               <p className="mt-1 text-xs font-bold text-destructive">
-                {fieldErrors.proofUrl}
+                {fieldErrors.proofId}
               </p>
             )}
             <p className="mt-1 text-xs text-muted-foreground">

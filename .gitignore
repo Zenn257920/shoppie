@@ -38,6 +38,10 @@ yarn-error.log*
 public/uploads/*
 !public/uploads/.gitkeep
 
+# private payment-proof files (local dev/test backend only — never
+# commit real uploads; production uses a private Blob store instead)
+.data/
+
 # vercel
 .vercel
 

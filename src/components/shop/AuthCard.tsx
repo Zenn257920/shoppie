@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { Lock, Mail, Phone, User, type LucideIcon } from "lucide-react";
+import { Eye, EyeOff, Lock, Mail, Phone, User, type LucideIcon } from "lucide-react";
 import { useDispatch } from "react-redux";
 import { signIn, signUp } from "@/lib/auth-client";
 import { loginSchema, registerSchema } from "@/lib/auth-schema";
@@ -77,26 +77,53 @@ const SWEEP_SECONDS = 0.9;
 /** One field: placeholder-only (aria-label for screen readers), boxed
  * light-cream fill, radius 8px like the video, lucide icon at the right.
  * Each field also carries a matching `id` (kept from Kaung's 2026-12-04
- * htmlFor pass on the old forms) so a label could target it. */
+ * htmlFor pass on the old forms) so a label could target it.
+ *
+ * Password fields pass `passwordToggle`: the right-side icon becomes
+ * an eye button (Eye/EyeOff) that toggles password ↔ text. It is a
+ * real button (type="button", never submits) with a changing
+ * aria-label, in the exact spot and size of the static icon, so the
+ * layout does not shift when toggling. */
 function AuthField({
   icon: Icon,
   error,
+  passwordToggle,
   ...props
 }: React.ComponentProps<typeof Input> & {
   icon: LucideIcon;
   error?: string;
+  passwordToggle?: boolean;
 }) {
+  const [visible, setVisible] = useState(false);
+  const type = passwordToggle ? (visible ? "text" : "password") : props.type;
   return (
     <div>
       <div className="relative">
         <Input
           {...props}
+          type={type}
           className="h-12 rounded-lg border-transparent bg-muted pr-11 text-base"
         />
-        <Icon
-          aria-hidden
-          className="pointer-events-none absolute right-4 top-1/2 size-5 -translate-y-1/2 text-muted-foreground"
-        />
+        {passwordToggle ? (
+          <button
+            type="button"
+            aria-label={visible ? "Hide password" : "Show password"}
+            aria-pressed={visible}
+            onClick={() => setVisible((v) => !v)}
+            className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-ink focus-visible:outline-2 focus-visible:outline-ink"
+          >
+            {visible ? (
+              <EyeOff aria-hidden className="size-5" />
+            ) : (
+              <Eye aria-hidden className="size-5" />
+            )}
+          </button>
+        ) : (
+          <Icon
+            aria-hidden
+            className="pointer-events-none absolute right-4 top-1/2 size-5 -translate-y-1/2 text-muted-foreground"
+          />
+        )}
       </div>
       {error && (
         <p className="mt-1 text-xs font-bold text-destructive">{error}</p>
@@ -174,6 +201,7 @@ function LoginForm({ next }: { next?: string }) {
       <AuthField
         icon={Lock}
         type="password"
+        passwordToggle
         id="login-password"
         placeholder="Password"
         aria-label="Password"
@@ -184,6 +212,11 @@ function LoginForm({ next }: { next?: string }) {
         }}
         error={fieldErrors.password}
       />
+      <p className="text-right">
+        <Link href="/forgot-password" className="text-sm font-bold underline">
+          Forgot password?
+        </Link>
+      </p>
       {error && <p className="text-sm font-bold text-destructive">{error}</p>}
       <Button type="submit" size="lg" className="w-full" disabled={loading}>
         {loading ? "Logging in…" : "Log in"}
@@ -296,6 +329,7 @@ function RegisterForm({ next }: { next?: string }) {
       <AuthField
         icon={Lock}
         type="password"
+        passwordToggle
         id="register-password"
         placeholder="Password"
         aria-label="Password"
