@@ -194,9 +194,12 @@ export const orderItems = pgTable("order_items", {
   orderId: uuid("order_id")
     .notNull()
     .references(() => orders.id, { onDelete: "cascade" }),
-  variantId: uuid("variant_id")
-    .notNull()
-    .references(() => variants.id),
+  variantId: uuid("variant_id").references(() => variants.id, {
+    onDelete: "set null",
+  }),
+  // Nullable because the FK is ON DELETE SET NULL: deleting a variant
+  // (allowed once every referencing order is delivered or cancelled)
+  // clears the link, and the snapshot below keeps the order history.
   // Snapshotted at checkout so later product edits don't rewrite history.
   productName: text("product_name").notNull(),
   size: text("size").notNull(),

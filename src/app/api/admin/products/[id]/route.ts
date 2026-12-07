@@ -197,7 +197,17 @@ export async function PATCH(
     }
   }
   if (changes.length > 0) {
-    await db.batch([changes[0], ...changes.slice(1)]);
+    try {
+      await db.batch([changes[0], ...changes.slice(1)]);
+    } catch {
+      // A DB failure (e.g. a constraint) must come back as JSON, not as
+      // Next.js' empty 500 body — the admin form reads res.json() and
+      // an empty body surfaces as "Unexpected end of JSON input".
+      return NextResponse.json(
+        { error: "Could not save the product — please try again" },
+        { status: 500 },
+      );
+    }
     revalidateTag("admin-products");
     revalidateTag("shop-products");
   }
@@ -235,7 +245,15 @@ export async function DELETE(
     );
   }
 
-  await db.delete(products).where(eq(products.id, id));
+  try {
+    await db.delete(products).where(eq(products.id, id));
+  } catch {
+    // Same as PATCH above: a DB failure must come back as JSON.
+    return NextResponse.json(
+      { error: "Could not delete the product — please try again" },
+      { status: 500 },
+    );
+  }
   revalidateTag("admin-products");
   revalidateTag("admin-dashboard");
   revalidateTag("shop-products");

@@ -78,6 +78,11 @@ export async function changeOrderStatus(
     return updated ?? null;
   }
 
+  // Items whose variant was deleted after the order finished have a
+  // null variantId (ON DELETE SET NULL) — there is no stock row to
+  // restore to or retake from, so they are skipped. Their order history
+  // survives on the order_items snapshot (name / size / color / price).
+  const stockItems = items.filter((item) => item.variantId !== null);
   try {
     const [updatedRows] = await db.batch([
       db
@@ -85,7 +90,7 @@ export async function changeOrderStatus(
         .set({ status: nextStatus, updatedAt: new Date() })
         .where(eq(orders.id, orderId))
         .returning(),
-      ...items.map((item) =>
+      ...stockItems.map((item) =>
         db
           .update(variants)
           .set({

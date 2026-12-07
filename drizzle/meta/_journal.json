@@ -36,6 +36,13 @@
       "when": 1796442842717,
       "tag": "0004_panoramic_silhouette",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796618245110,
+      "tag": "0005_smooth_skullbuster",
+      "breakpoints": true
     }
   ]
 }
