@@ -12,7 +12,7 @@ import type { ProductWithVariants } from "@/lib/utils";
  * form, pre-filled from the product. Saves with PATCH
  * /api/admin/products/[id]; variant rows keep their DB id so the API can
  * tell updates from new rows, and rows removed from the list are deleted
- * (the API refuses that when the variant has orders).
+ * (the API refuses that when an active order references the variant).
  */
 export function EditProductForm({
   product,
@@ -42,6 +42,7 @@ export function EditProductForm({
         basePrice: String(product.basePrice),
         category: product.category,
         imageUrl: product.imageUrl,
+        isSample: product.isSample,
         variants: product.variants,
       }}
       idPrefix={`ep-${product.id}-`}

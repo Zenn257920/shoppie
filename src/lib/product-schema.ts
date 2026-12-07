@@ -75,6 +75,9 @@ export const productFormSchema = z.object({
   basePrice: basePriceSchema,
   category: categorySchema,
   imageUrl: imageUrlSchema,
+  /** Sample listing — shows the နမူနာ badge on the shop card + detail
+   * page. Real products leave it off (defaults to false). */
+  isSample: z.boolean().optional().default(false),
   variants: z
     .array(productVariantSchema)
     .min(1, "Add at least one variant (size + color)"),
@@ -86,6 +89,7 @@ export const productPatchSchema = z.object({
   basePrice: basePriceSchema.optional(),
   category: categorySchema.optional(),
   imageUrl: imageUrlSchema.optional(),
+  isSample: z.boolean().optional(),
   variants: z
     .array(productVariantSchema)
     .min(1, "Add at least one variant (size + color)")

@@ -33,7 +33,7 @@ import {
  * Variants carry their DB id when editing an existing product; rows
  * without an id are new variants. Rows left fully blank are dropped on
  * submit — in edit mode a dropped row means "delete this variant" (the
- * API refuses that when the variant has orders).
+ * API refuses that when an active order references it).
  */
 
 /** Validated form values — the inferred type of productFormSchema. */
@@ -45,6 +45,8 @@ export interface ProductFormInitial {
   basePrice?: string;
   category?: string;
   imageUrl?: string | null;
+  /** Sample listing — shows the နမူနာ badge on the shop. */
+  isSample?: boolean;
   variants?: {
     id?: string;
     size: string;
@@ -155,6 +157,7 @@ export function ProductFormFields({
   const [imageUrl, setImageUrl] = useState<string | null>(
     initial.imageUrl ?? null,
   );
+  const [isSample, setIsSample] = useState(initial.isSample ?? false);
   const [uploading, setUploading] = useState(false);
   /** Index of the variant row whose photo is uploading (null = none).
    * While set, variant rows can't be added/removed (indexes must not
@@ -268,6 +271,7 @@ export function ProductFormFields({
     setBasePrice("");
     setCategory("");
     setImageUrl(null);
+    setIsSample(false);
     setVariants([emptyRow(), emptyRow()]);
     if (fileInputRef.current) fileInputRef.current.value = "";
     if (variantFileInputRef.current)
@@ -280,7 +284,8 @@ export function ProductFormFields({
     setFieldErrors({});
 
     // Rows left fully blank are dropped; a dropped row in edit mode means
-    // "delete this variant" (the API refuses that when it has orders).
+    // "delete this variant" (the API refuses that when an active order
+    // references it).
     const cleanVariants = variants
       .map((v) => ({
         id: v.id,
@@ -299,6 +304,7 @@ export function ProductFormFields({
       basePrice: Number(basePrice),
       category: category.trim(),
       imageUrl,
+      isSample,
       variants: cleanVariants,
     });
     if (!parsed.success) {
@@ -476,6 +482,26 @@ export function ProductFormFields({
             className="mt-3 h-32 w-32 rounded-[20px] bg-cream object-contain p-2"
           />
         )}
+      </div>
+
+      <div>
+        <label
+          htmlFor={`${idPrefix}sample`}
+          className="flex cursor-pointer items-center gap-3 text-sm font-bold"
+        >
+          <input
+            id={`${idPrefix}sample`}
+            type="checkbox"
+            checked={isSample}
+            onChange={(e) => setIsSample(e.target.checked)}
+            className="h-5 w-5 accent-ink"
+          />
+          Sample product — show the နမူနာ badge on the shop
+        </label>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Real products should leave this off — the badge is only for
+          sample / placeholder listings.
+        </p>
       </div>
 
       <div>

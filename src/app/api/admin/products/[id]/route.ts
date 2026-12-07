@@ -3,7 +3,7 @@ import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
-import { orderItems, products, variants } from "@/db/schema";
+import { orderItems, orders, products, variants } from "@/db/schema";
 import { getProductById } from "@/lib/products";
 import { productPatchSchema } from "@/lib/product-schema";
 import { requireAdmin } from "@/lib/require-admin";
@@ -15,10 +15,37 @@ import { requireAdmin } from "@/lib/require-admin";
  * Product fields are updated only when present in the body. For variants:
  * rows with an id update the matching variant (must belong to this product),
  * rows without an id are inserted, and existing variants omitted from the
- * list are deleted — but only when no order_items reference them.
+ * list are deleted — unless an order that still holds stock references
+ * one (see hasActiveOrderReferences). Deleting is safe when every
+ * referencing order is delivered or cancelled: order_items snapshots the
+ * product name / size / color / price at checkout, so order history
+ * never needs the variant row; a delivered order never touches stock
+ * again, and a cancelled order's stock was already restored at cancel
+ * time (src/lib/order-stock.ts).
  *
  * Changes run in one atomic Neon HTTP batch.
  */
+
+/**
+ * True when any order referencing one of these variants is still active —
+ * i.e. its status is not "delivered" and not "cancelled". Active orders
+ * (pending / confirmed / delivering) still hold the stock taken at
+ * checkout, so their variants must stay until the order finishes.
+ */
+async function hasActiveOrderReferences(
+  variantIds: string[],
+): Promise<boolean> {
+  if (variantIds.length === 0) return false;
+  const refs = await db
+    .select({ status: orders.status })
+    .from(orderItems)
+    .innerJoin(orders, eq(orderItems.orderId, orders.id))
+    .where(inArray(orderItems.variantId, variantIds));
+  return refs.some(
+    (r) => r.status !== "delivered" && r.status !== "cancelled",
+  );
+}
+
 export async function PATCH(
   req: Request,
   { params }: { params: Promise<{ id: string }> },
@@ -48,7 +75,8 @@ export async function PATCH(
       { status: 400 },
     );
   }
-  const { name, description, basePrice, category, imageUrl } = parsed.data;
+  const { name, description, basePrice, category, imageUrl, isSample } =
+    parsed.data;
 
   // Variants — only when present in the body.
   let cleanVariants:
@@ -95,27 +123,21 @@ export async function PATCH(
       });
     }
 
-    // Variants omitted from the list are removed — unless an order
-    // references one, in which case the whole PATCH is refused so the
-    // admin can set its stock to 0 instead. (order_items.variant_id has
-    // no ON DELETE action, so the DB would reject the delete anyway.)
+    // Variants omitted from the list are removed — unless an order that
+    // still holds stock references one, in which case the whole PATCH is
+    // refused so the admin can set its stock to 0 instead.
+    // (order_items.variant_id has no ON DELETE action, so the DB would
+    // reject the delete anyway.)
     const omitted = product.variants.filter((v) => !seenIds.has(v.id));
     if (omitted.length > 0) {
-      const refs = await db
-        .select({ variantId: orderItems.variantId })
-        .from(orderItems)
-        .where(
-          inArray(
-            orderItems.variantId,
-            omitted.map((v) => v.id),
-          ),
-        )
-        .limit(1);
-      if (refs.length > 0) {
+      const hasActive = await hasActiveOrderReferences(
+        omitted.map((v) => v.id),
+      );
+      if (hasActive) {
         return NextResponse.json(
           {
             error:
-              "A variant you removed has orders and can't be removed — set its stock to 0 instead",
+              "A variant you removed is in an active order and can't be removed — set its stock to 0 instead",
           },
           { status: 400 },
         );
@@ -131,12 +153,14 @@ export async function PATCH(
     basePrice?: number;
     category?: string;
     imageUrl?: string | null;
+    isSample?: boolean;
   } = {};
   if (name !== undefined) set.name = name;
   if (description !== undefined) set.description = description;
   if (basePrice !== undefined) set.basePrice = basePrice;
   if (category !== undefined) set.category = category;
   if (imageUrl !== undefined) set.imageUrl = imageUrl;
+  if (isSample !== undefined) set.isSample = isSample;
   const changes = [];
   if (Object.keys(set).length > 0) {
     changes.push(db.update(products).set(set).where(eq(products.id, id)));
@@ -184,9 +208,10 @@ export async function PATCH(
 
 /**
  * DELETE /api/admin/products/[id] — delete a product (admin only).
- * Refused when any order references one of its variants. Otherwise the
- * product is deleted and its variants cascade (variants.product_id is
- * ON DELETE CASCADE).
+ * Refused when an order that still holds stock references one of its
+ * variants (see hasActiveOrderReferences — delivered / cancelled orders
+ * don't block the delete). Otherwise the product is deleted and its
+ * variants cascade (variants.product_id is ON DELETE CASCADE).
  */
 export async function DELETE(
   _req: Request,
@@ -203,18 +228,11 @@ export async function DELETE(
     return NextResponse.json({ error: "Product not found" }, { status: 404 });
   }
   const variantIds = product.variants.map((v) => v.id);
-  if (variantIds.length > 0) {
-    const refs = await db
-      .select({ id: orderItems.id })
-      .from(orderItems)
-      .where(inArray(orderItems.variantId, variantIds))
-      .limit(1);
-    if (refs.length > 0) {
-      return NextResponse.json(
-        { error: "This product has orders and can't be deleted" },
-        { status: 400 },
-      );
-    }
+  if (await hasActiveOrderReferences(variantIds)) {
+    return NextResponse.json(
+      { error: "This product has active orders and can't be deleted" },
+      { status: 400 },
+    );
   }
 
   await db.delete(products).where(eq(products.id, id));

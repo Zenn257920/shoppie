@@ -44,7 +44,8 @@ export async function POST(req: Request) {
       { status: 400 },
     );
   }
-  const { name, description, basePrice, category, imageUrl } = parsed.data;
+  const { name, description, basePrice, category, imageUrl, isSample } =
+    parsed.data;
   const cleanVariants = parsed.data.variants;
 
   const productId = randomUUID();
@@ -59,7 +60,7 @@ export async function POST(req: Request) {
     basePrice,
     imageUrl,
     category,
-    isSample: false,
+    isSample: isSample ?? false,
     createdAt: now,
   };
   const variantRows = cleanVariants.map((v) => ({
