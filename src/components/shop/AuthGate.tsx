@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useSession } from "@/lib/auth-client";
 import { Header } from "@/components/shop/Header";
@@ -48,12 +49,104 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     <>
       {!accountForm && <Header />}
       <main className="mx-auto max-w-5xl px-4 py-6">{children}</main>
-      {!accountForm && (
-        <footer className="border-t border-ink/10 py-6 text-center text-sm text-muted-foreground">
-          {SHOP_NAME} — Cash on Delivery, KBZPay, WavePay
-        </footer>
-      )}
+      {!accountForm && <ShopFooter />}
       <Toast />
     </>
+  );
+}
+
+/**
+ * Ink footer (Kestrel × Lunera — DESIGN.md §22): brand + tagline,
+ * Shop / Help / Contact columns, and a bottom bar with the copyright
+ * and payment methods. Shop category links land on /?category=…,
+ * which the home page reads as the initial filter.
+ */
+function ShopFooter() {
+  const shopLinks = [
+    { href: "/", label: "All products" },
+    { href: "/?category=Men", label: "Men" },
+    { href: "/?category=Women", label: "Women" },
+    { href: "/?category=Kids", label: "Kids" },
+  ];
+  const helpLinks = [
+    { href: "/#delivery", label: "Delivery & fees" },
+    { href: "/#delivery", label: "Payment options" },
+    { href: "/#delivery", label: "Refunds" },
+  ];
+  return (
+    <footer className="bg-ink text-[#efe9dc]">
+      <div className="mx-auto grid max-w-5xl gap-8 px-4 py-10 sm:grid-cols-2 md:grid-cols-4">
+        <div>
+          <p className="font-display text-4xl font-extrabold text-[#f7f2e7]">
+            shoppie<span className="text-brand">.</span>
+          </p>
+          <p className="mt-3 text-sm text-[#b9b09c]">
+            Everyday clothing for Myanmar — clean cuts, calm colours,
+            honest prices in Kyats.
+          </p>
+        </div>
+        <FooterColumn title="Shop" links={shopLinks} />
+        <FooterColumn title="Help" links={helpLinks} />
+        <div>
+          <h3 className="font-display text-xs font-extrabold uppercase tracking-[0.2em] text-white">
+            Contact
+          </h3>
+          <ul className="mt-3 space-y-2 text-[15px]">
+            <li>
+              <a
+                className="text-[#b9b09c] hover:text-brand"
+                href="mailto:kkaunghtetzanthar@gmail.com"
+              >
+                kkaunghtetzanthar@gmail.com
+              </a>
+            </li>
+            <li>
+              <a
+                className="text-[#b9b09c] hover:text-brand"
+                href="tel:09666500045"
+              >
+                09-666500045
+              </a>
+            </li>
+            <li>
+              <Link className="text-[#b9b09c] hover:text-brand" href="/">
+                shoppie.kaunghtetzanthar.com
+              </Link>
+            </li>
+          </ul>
+        </div>
+      </div>
+      <div className="border-t border-[rgba(239,233,220,0.16)]">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 px-4 py-4 text-[13.5px] text-[#b9b09c]">
+          <p>© 2026 {SHOP_NAME} · Yangon, Myanmar</p>
+          <p>COD · KBZPay · WavePay</p>
+        </div>
+      </div>
+    </footer>
+  );
+}
+
+function FooterColumn({
+  title,
+  links,
+}: {
+  title: string;
+  links: { href: string; label: string }[];
+}) {
+  return (
+    <div>
+      <h3 className="font-display text-xs font-extrabold uppercase tracking-[0.2em] text-white">
+        {title}
+      </h3>
+      <ul className="mt-3 space-y-2 text-[15px]">
+        {links.map((link) => (
+          <li key={link.href + link.label}>
+            <Link className="text-[#b9b09c] hover:text-brand" href={link.href}>
+              {link.label}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

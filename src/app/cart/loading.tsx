@@ -10,9 +10,9 @@ export default function CartLoading() {
           {[0, 1].map((i) => (
             <li
               key={i}
-              className="flex items-center gap-3 rounded-[20px] border border-ink/10 bg-white p-3"
+              className="flex items-center gap-3 rounded border border-ink/10 bg-surface p-3"
             >
-              <Skeleton className="h-20 w-16 shrink-0 rounded-xl" />
+              <Skeleton className="h-20 w-16 shrink-0 rounded" />
               <div className="flex-1">
                 <Skeleton className="h-5 w-40" />
                 <Skeleton className="mt-2 h-4 w-28" />
@@ -22,7 +22,7 @@ export default function CartLoading() {
             </li>
           ))}
         </ul>
-        <div className="rounded-[20px] border border-ink/10 bg-white p-5">
+        <div className="rounded border border-ink/10 bg-surface p-5">
           <Skeleton className="h-6 w-24" />
           <Skeleton className="mt-4 h-4 w-full" />
           <Skeleton className="mt-2 h-4 w-full" />

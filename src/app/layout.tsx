@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Baloo_2, Nunito, Noto_Sans_Myanmar } from "next/font/google";
+import { Baloo_2, Nunito, Noto_Sans_Myanmar, Playfair_Display } from "next/font/google";
 import "./globals.css";
 import { Providers } from "@/store/Providers";
 import { AuthGate } from "@/components/shop/AuthGate";
@@ -20,6 +20,14 @@ const myanmar = Noto_Sans_Myanmar({
   subsets: ["myanmar"],
   weight: ["400", "700"],
 });
+// Editorial display headlines (Kestrel × Lunera, DESIGN.md §22).
+// Baloo 2 stays for the logo, buttons, prices and stats.
+const playfair = Playfair_Display({
+  variable: "--font-playfair",
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  style: ["normal", "italic"],
+});
 
 export const metadata: Metadata = {
   title: `${SHOP_NAME} — Online Shop`,
@@ -34,7 +42,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body
-        className={`${baloo.variable} ${nunito.variable} ${myanmar.variable} antialiased`}
+        className={`${baloo.variable} ${nunito.variable} ${myanmar.variable} ${playfair.variable} antialiased`}
       >
         <Providers>
           <AuthGate>{children}</AuthGate>

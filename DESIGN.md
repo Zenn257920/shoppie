@@ -50,6 +50,10 @@ Rules:
 - No gradients anywhere — especially no purple/blue gradients. Flat colour only.
 - No default Tailwind blue (`blue-500` etc.) anywhere in the UI.
 
+> 2026-12-11 (§22): the page background is now paper `#F4F3F0`, cards
+> surface `#FFFDF9`, borders hairline `#DDD5C5`, muted text `#847B6C`,
+> plus the Kestrel orange accent `#F35C29`. Pastels are unchanged.
+
 ## 3. Fonts
 
 Scoop uses one rounded geometric sans throughout (its exact font name is not
@@ -61,6 +65,13 @@ public). Closest free match on Google Fonts:
   friendly, readable.
 - **Burmese text: "Noto Sans Myanmar", weights 400 / 700** — Burmese glyphs
   fall back to this automatically; put it second in every font stack.
+
+> 2026-12-11 (§22): headlines are now **Playfair Display**
+> (`font-serif`, 500/600/700 + italics) — section titles, page titles,
+> product name on detail, hero. Baloo 2 still does the logo, buttons,
+> prices and stats; Nunito still does body. The 2026-12-07 "no font
+> change" rule still holds for everything else — the serif headline is
+> the one exception Kaung approved with the demo.
 
 Implementation (`src/app/layout.tsx` + `src/app/globals.css`, Tailwind v4):
 - Load via `next/font/google`: `Baloo_2` (700, 800), `Nunito` (400, 600, 700),
@@ -125,6 +136,11 @@ var(--background); color: var(--foreground); font-family: var(--font-sans);
 
 ## 5. Product cards (`src/components/shop/ProductCard.tsx`)
 
+> Superseded in part by §22 (2026-12-11): 4px corners (not 20px), name
+> left / price right on one row (not stacked), the နမူနာ badge on the
+> image (not under it), QUICK ADD + SAVE buttons under the card, no
+> hover tilt. Square image + pastel rule unchanged.
+
 This is where the shop gets its character. Rules:
 - Image panel: **square** (`aspect-square`), rounded corners **20px**,
   flat pastel background, **no border, no shadow**. (Changed
@@ -156,6 +172,10 @@ This is where the shop gets its character. Rules:
 
 ## 6. Header (`src/components/shop/Header.tsx`)
 
+> 2026-12-11 (§22): ink announcement bar above the header, editorial
+> small-caps nav, orange cart count badge. Layout (brand left, nav
+> centre, cart + login right) is unchanged.
+
 Keep the layout (brand left, nav centre, cart + login right). Restyle only:
 - Sticky, translucent cream (`bg-cream/90 backdrop-blur`), no hard border —
   a soft bottom edge only.
@@ -166,6 +186,10 @@ Keep the layout (brand left, nav centre, cart + login right). Restyle only:
 - Log in / Log out: plain ink text link (keep as is).
 
 ## 7. Buttons, pills and forms (site-wide)
+
+> 2026-12-11 (§22): radius is 4px for cards and panels (not 20px);
+> new orange `accent` Button variant (campaign CTA only); primary
+> stays the black pill.
 
 - **Buttons are always pills** (`rounded-full`). Primary: `bg-ink text-cream`,
   height ~40–48px, `font-sans` 700. Hover: no colour change (keep black).
@@ -653,3 +677,163 @@ and the prepaid explainer on checkout when KBZPay / WavePay is picked
   `payment_proof_url`; the admin page links those the old way and the
   new route for the rest. Moving them is a separate, planned job —
   see `docs/proof-migration-plan.md` (plan only, nothing deleted).
+
+## 21. Security headers (added 2026-12-07 — Phase 3, NOT pushed yet)
+
+- **Where:** `next.config.ts` only — `async headers()` on `/:path*`
+  plus `poweredByHeader: false` (removes the exposed
+  `X-Powered-By: Next.js`). Live audit 2026-12-06 found only HSTS
+  present (set by Vercel); the rest were missing.
+- **Headers sent:** `X-Content-Type-Options: nosniff`,
+  `X-Frame-Options: DENY`, `Referrer-Policy:
+  strict-origin-when-cross-origin`, `Permissions-Policy: camera=(),
+  microphone=(), geolocation=()`.
+- **CSP starts Report-Only** (`Content-Security-Policy-Report-Only`),
+  so nothing is blocked while preview testing runs. Policy:
+  `default-src 'self'`; scripts/styles `'self' 'unsafe-inline'`
+  (Next.js needs inline for its own scripts/styles); `img-src 'self'`
+  + the public Vercel Blob host
+  (`https://*.public.blob.vercel-storage.com` — product photos;
+  proofs are same-origin via `/api/proofs/[id]`); `font-src 'self'`
+  (next/font self-hosts, no Google Fonts fetch at runtime);
+  `connect-src 'self'`; `frame-ancestors 'none'`; `form-action 'self'`;
+  `base-uri 'self'`.
+- **Before enforcing:** test on a Vercel preview deploy — product
+  images, login, checkout, admin proof view — and watch the browser
+  console for CSP violations. Only then move the same policy from
+  Report-Only to enforced `Content-Security-Policy`. No reporting
+  endpoint exists yet, so violations are only visible in the browser
+  console during preview testing.
+
+## 22. Kestrel × Lunera hybrid (added 2026-12-11 — approved, live)
+
+Kaung picked the hybrid on 2026-12-11 ("like it make like this") after
+judging the demo artifact `shoppie-ui-upgrade-demo`: Kestrel's warm
+colours on Lunera's editorial layout. The demo is the reference — this
+section records what was ported, and the two places where the real
+shop deliberately differs from the demo.
+
+### Tokens (replace §2 where they differ)
+
+| Token | Hex | Use |
+|---|---|---|
+| paper | `#F4F3F0` | Page background (was cream `#F7F3EC`) |
+| surface | `#FFFDF9` | Cards, popovers, modal (was pure white `#FFFFFF`) |
+| panel | `#EFE9DC` | Campaign panel, muted surfaces |
+| ink | `#17140F` | unchanged |
+| ink-soft | `#4C463C` | Subtext (hero, info columns) |
+| muted | `#847B6C` | Secondary text (was `#6B665E`) |
+| line | `#DDD5C5` | Hairline borders (was `#E5DFD2`) |
+| brand (orange) | `#F35C29` | The one accent: announcement fee, hover states, stats units, section numbers, campaign word, QUICK ADD hover, Save-active, footer links |
+| brand-deep | `#D9481A` | Orange hover |
+| brand-soft | `#FDE9E0` | Saved-state background |
+
+- Pastels (§2) stay for product image panels. No gradients — the
+  demo's category-tile gradient overlay was NOT ported; tiles put the
+  name below the photo instead.
+- Radius is now 4px (`--radius: 0.25rem`) for cards, panels, dialogs
+  and the QUICK ADD / SAVE buttons. Pill buttons, filter chips, search
+  input and toasts stay pill (`rounded-full`). The 20px card radius
+  from §5/§7/§13 is superseded.
+- Buttons: primary stays the black pill. New `accent` variant
+  (`Button`): orange pill, used only for the campaign CTA.
+
+### Fonts (§3 amended)
+
+- Headlines: Playfair Display (500/600/700 + italics), `font-serif` —
+  section titles, page titles (Cart, Checkout, My orders, Order
+  summary), product name on detail, hero. Kaung approved serif
+  headlines as part of the demo look (2026-12-11); the 2026-12-07 "no
+  font change" rule still holds for everything else.
+- Logo, buttons, prices, stats numbers: Baloo 2 (`font-display`) —
+  unchanged.
+- Body: Nunito (`font-sans`) — unchanged. Product card names are
+  Nunito 800.
+- Campaign headline "Fewer, better clothes." is Baloo 2 800 UPPERCASE
+  (the Kestrel display treatment) — deliberately not Playfair; keep
+  the distinction.
+
+### Header (§6 amended)
+
+- Ink announcement bar above the sticky header: "Flat delivery 5,000
+  Ks per order · Yangon in 2 days · COD / KBZPay / WavePay" (fee from
+  `delivery-zones.ts`, 5,000 Ks in orange). It scrolls away; only the
+  header sticks.
+- Header: paper/90 blur, 1px hairline bottom border, min-height 68px.
+  Nav labels are 12.5px, 800, uppercase, 0.16em letterspacing;
+  hover/active = orange underline. Cart count badge is orange (was
+  pistachio). The logo PNG stays.
+
+### Home page
+
+- Hero: centred, eyebrow "THE NEW COLLECTION" with hairline rules,
+  Playfair H1 "Discover your style." ("style." italic orange), one
+  subline, black pill CTA "Shop the collection →" (white circle arrow,
+  turns orange on hover) + "Browse categories" text link to
+  `#categories`. Arc gallery (`HeroGallery.tsx`): the shop's real
+  product photos, outer shorter / inner taller, 26px corners, white
+  3px border, prev/next + 01/04 counter; products without a photo fill
+  slots as pastel panels. No stock / AI images.
+- Stats band: hairline top/bottom, four facts — 41+ delivery areas (33
+  townships + 8 cities, computed from `delivery-zones.ts`), 5,000 Ks
+  flat fee, 2 days Yangon, 1 hr proof check. Numbers Baloo 2 800,
+  units orange.
+- 01 / Shop by category: one tile per live category (photo of a
+  product in it, or a pastel panel), name + product count, orange
+  circle arrow. Tapping filters the grid below. Section
+  `id="categories"`.
+- 02 / The everyday edit.: search + category chips (inactive = 1.5px
+  ink border pill, active = black pill) + grid 2 cols mobile / 3 md /
+  4 lg. Section `id="shop"`; the hero CTA and footer links use `#shop`
+  and `/?category=…` (home reads `?category=` as the initial filter).
+- Campaign split: real product photo left, panel `#EFE9DC` right,
+  kicker "THE EVERYDAY EDIT · CAMPAIGN 01", Baloo 2 uppercase
+  headline, orange pill CTA "Shop the collection →" (scrolls to
+  `#shop` — no bestseller ranking exists, so the button never says
+  "bestsellers").
+- 03 / Good to know (`id="delivery"`): three numbered columns —
+  Delivery, Payment, If we can't deliver — with the confirmed values
+  (5,000 Ks, 2 days / 1 week, proof within 1 hour, full refund).
+  Number = 22px orange circle badge.
+
+### Product cards (§5 amended)
+
+- Image: square (`aspect-square`) with 4px corners — the demo's CSS was
+  4/4.7, but the shop keeps true square: the 2026-12-04 mobile-fit
+  rule (first product's name + price visible without scrolling) still
+  holds, and the demo's own direction block calls the photos "square".
+- နမူနာ badge moves onto the image, top-left, white pill.
+- Below the image: category in 11.5px 800 uppercase muted; then name
+  left (Nunito 800, truncates) + price right (Baloo 2 700, shrink-0)
+  on one row — the stacked layout from §5 is superseded; the demo was
+  judged on a phone and the row reads fine because the name truncates.
+  Colour dots (13px, from a small name→hex map, neutral fallback) +
+  sizes/colours line below.
+- QUICK ADD (flex-1, black square button, 46px, 12px 800 uppercase,
+  hover orange) opens a modal with the same VariantPicker as the
+  product page; adding closes the modal. Sold out disables it. SAVE
+  (outlined square button, heart icon) keeps the product in
+  localStorage (`shoppie:saved:v1`) and adds a "Saved (n)" chip to the
+  filter row; an empty saved filter says so plainly. No backend, no
+  account needed for Save.
+- The card is a div now, not a whole-card link — the buttons sit
+  outside the link (no nested interactive elements). The tilt-on-hover
+  from §5 is gone: flat editorial, no lift.
+- QuickAddModal renders through a React portal to `document.body`:
+  `<main>`'s entrance animation transform would otherwise become the
+  containing block for `position:fixed`. Esc / outside tap closes.
+
+### Footer
+
+- Ink footer (`AuthGate.tsx`): brand "shoppie." in Baloo 2 800 40px
+  with orange dot + tagline, Shop / Help / Contact columns (contact:
+  kkaunghtetzanthar@gmail.com, 09-666500045,
+  shoppie.kaunghtetzanthar.com), bottom bar "© 2026 Shoppie · Yangon,
+  Myanmar" + "COD · KBZPay · WavePay". The old one-line footer is gone.
+
+### What did NOT change
+
+- All flows, data, prices, fees, policies, admin pages, AuthCard,
+  toasts (white pill, 2.5s), order status colours, delivery zones,
+  private proofs, forgot password. Admin keeps its 20px cards and
+  Baloo 2 headings (its pages set `font-display` explicitly).

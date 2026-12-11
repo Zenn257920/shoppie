@@ -54,7 +54,7 @@ function CheckoutLoading() {
   return <div aria-label="Loading checkout" className="space-y-4">
     <Skeleton className="h-8 w-40" />
     {[0, 1, 2].map((i) => <Skeleton key={i} className="h-11 w-full rounded-full" />)}
-    <Skeleton className="h-24 w-full rounded-[20px]" />
+    <Skeleton className="h-24 w-full rounded" />
     <Skeleton className="h-12 w-full rounded-full" />
   </div>;
 }
@@ -238,7 +238,7 @@ export default function CheckoutPage() {
   if (placedOrderId) {
     return (
       <div className="py-8 text-center">
-        <h1 className="font-display text-2xl font-extrabold tracking-[-0.02em]">Order placed!</h1>
+        <h1 className="font-serif text-2xl font-semibold">Order placed!</h1>
         <p className="mt-2 text-muted-foreground">
           Your order is <strong>pending</strong> — the shop will confirm it
           soon.
@@ -264,7 +264,7 @@ export default function CheckoutPage() {
 
   return (
     <div>
-      <h1 className="mb-4 font-display text-2xl font-extrabold tracking-[-0.02em]">Checkout</h1>
+      <h1 className="mb-4 font-serif text-2xl font-semibold">Checkout</h1>
       {/* Delivery areas / fee / time, before any money moves. */}
       <div className="mb-4">
         <DeliveryInfo />
@@ -277,10 +277,10 @@ export default function CheckoutPage() {
             back updates it (and the total) automatically. */}
         <section
           aria-label="Order summary"
-          className="rounded-[20px] border border-ink/10 bg-white p-4"
+          className="rounded border border-ink/10 bg-surface p-4"
         >
           <div className="mb-3 flex items-center justify-between gap-2">
-            <h2 className="font-display text-lg font-extrabold tracking-[-0.02em]">
+            <h2 className="font-serif text-lg font-semibold">
               Order summary
             </h2>
             <Link href="/cart" className="text-sm font-bold underline">
@@ -291,7 +291,7 @@ export default function CheckoutPage() {
             {items.map((item, index) => (
               <li key={item.variantId} className="flex items-center gap-3">
                 <div
-                  className={`flex h-14 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl font-display text-xl font-extrabold text-ink/40 ${pastels[index % pastels.length]}`}
+                  className={`flex h-14 w-11 shrink-0 items-center justify-center overflow-hidden rounded font-display text-xl font-extrabold text-ink/40 ${pastels[index % pastels.length]}`}
                 >
                   {item.imageUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -405,7 +405,7 @@ export default function CheckoutPage() {
             }}
             rows={3}
             placeholder="Street, ward, township, city"
-            className="w-full rounded-xl border border-ink/15 bg-white px-3 py-2"
+            className="w-full rounded border border-ink/15 bg-surface px-3 py-2"
           />
           {fieldErrors.deliveryAddress && (
             <p className="mt-1 text-xs font-bold text-destructive">
@@ -429,7 +429,7 @@ export default function CheckoutPage() {
                 } ${
                   paymentMethod === m
                     ? "border-ink bg-ink font-bold text-cream"
-                    : "border-ink/15 bg-white hover:border-ink"
+                    : "border-ink/15 bg-surface hover:border-ink"
                 }`}
               >
                 <input
@@ -477,7 +477,7 @@ export default function CheckoutPage() {
                 setProofId(null);
                 clearFieldError("proofId");
               }}
-              className="w-full rounded-xl border border-ink/15 bg-white px-3 py-2"
+              className="w-full rounded border border-ink/15 bg-surface px-3 py-2"
             />
             {fieldErrors.proofId && (
               <p className="mt-1 text-xs font-bold text-destructive">

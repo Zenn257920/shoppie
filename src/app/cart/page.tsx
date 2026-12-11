@@ -40,7 +40,7 @@ function EmptyCart() {
       <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-full bg-lemon text-ink">
         <ShoppingBag className="size-7" />
       </div>
-      <h1 className="font-display text-2xl font-extrabold tracking-[-0.02em]">
+      <h1 className="font-serif text-2xl font-semibold">
         Your cart is empty
       </h1>
       <p className="mt-2 text-muted-foreground">
@@ -83,7 +83,7 @@ export default function CartPage() {
 
   return (
     <div>
-      <h1 className="mb-1 font-display text-2xl font-extrabold tracking-[-0.02em]">
+      <h1 className="mb-1 font-serif text-2xl font-semibold">
         Cart ({itemCount} {itemCount === 1 ? "item" : "items"})
       </h1>
       <p className="mb-6 text-sm text-muted-foreground">
@@ -96,10 +96,10 @@ export default function CartPage() {
           {items.map((item, index) => (
             <li
               key={item.variantId}
-              className="flex flex-wrap items-center gap-3 rounded-[20px] border border-ink/10 bg-white p-3 sm:flex-nowrap"
+              className="flex flex-wrap items-center gap-3 rounded border border-ink/10 bg-surface p-3 sm:flex-nowrap"
             >
               <div
-                className={`flex h-20 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl font-display text-2xl font-extrabold text-ink/40 ${pastels[index % pastels.length]}`}
+                className={`flex h-20 w-16 shrink-0 items-center justify-center overflow-hidden rounded font-display text-2xl font-extrabold text-ink/40 ${pastels[index % pastels.length]}`}
               >
                 {item.imageUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
@@ -178,8 +178,8 @@ export default function CartPage() {
           ))}
         </ul>
 
-        <aside className="rounded-[20px] border border-ink/10 bg-white p-5 lg:sticky lg:top-24">
-          <h2 className="font-display text-lg font-extrabold tracking-[-0.02em]">
+        <aside className="rounded border border-ink/10 bg-surface p-5 lg:sticky lg:top-24">
+          <h2 className="font-serif text-lg font-semibold">
             Summary
           </h2>
           {/* Delivery area first — the fee and total below depend on it.

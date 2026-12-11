@@ -11,6 +11,9 @@ const buttonVariants = cva(
         default: "bg-primary text-primary-foreground hover:bg-primary",
         secondary: "border border-border bg-secondary text-secondary-foreground hover:bg-secondary",
         ghost: "text-foreground hover:bg-accent",
+        // Kestrel orange (DESIGN.md §22) — campaign CTA, never the
+        // default button: primary stays the black pill.
+        accent: "bg-brand text-white hover:bg-brand-deep",
       },
       size: {
         default: "h-11 px-5 py-2",

@@ -31,9 +31,9 @@ export function DeliveryInfo() {
   return (
     <section
       aria-label="Delivery information"
-      className="rounded-[20px] border border-ink/10 bg-white p-4 text-sm"
+      className="rounded border border-ink/10 bg-surface p-4 text-sm"
     >
-      <h2 className="font-display text-base font-extrabold tracking-[-0.02em]">
+      <h2 className="font-serif text-base font-semibold">
         ပို့ဆောင်မှု
       </h2>
       <p className="mt-2 text-muted-foreground">
@@ -102,7 +102,7 @@ export function PrepaidPaymentExplainer({
   total: number;
 }) {
   return (
-    <div className="mb-4 rounded-[20px] border border-ink/10 bg-white p-4 text-sm">
+    <div className="mb-4 rounded border border-ink/10 bg-surface p-4 text-sm">
       <p className="font-bold">
         {PAYMENT_METHOD_LABELS[method]} ဖြင့် ငွေပေးချေခြင်း
       </p>

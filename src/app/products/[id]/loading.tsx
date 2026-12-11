@@ -4,7 +4,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 export default function ProductLoading() {
   return (
     <div className="grid gap-8 md:grid-cols-2">
-      <Skeleton className="aspect-[4/5] w-full rounded-[20px]" />
+      <Skeleton className="aspect-[4/5] w-full rounded" />
       <div>
         <Skeleton className="h-8 w-3/4" />
         <Skeleton className="mt-2 h-4 w-24" />

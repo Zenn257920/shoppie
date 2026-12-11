@@ -38,9 +38,13 @@ import { Button } from "@/components/ui/button";
 export function VariantPicker({
   product,
   onSelectionChange,
+  onAdded,
 }: {
   product: ProductWithVariants;
   onSelectionChange?: (variant: VariantRow | null) => void;
+  /** Called after a successful Add to cart (e.g. the QUICK ADD modal
+   * closes itself). Not called for the guest → login redirect. */
+  onAdded?: () => void;
 }) {
   const dispatch = useDispatch();
   const router = useRouter();
@@ -111,6 +115,7 @@ export function VariantPicker({
       }),
     );
     dispatch(showToast(`${product.name} (${size}, ${color}) added to cart`));
+    onAdded?.();
   }
 
   return (

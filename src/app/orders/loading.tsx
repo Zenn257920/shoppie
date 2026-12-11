@@ -8,7 +8,7 @@ export default function OrdersLoading() {
       <Skeleton className="mb-4 h-8 w-48" />
       <ul className="space-y-4">
         {[0, 1].map((i) => (
-          <li key={i} className="rounded-[20px] border border-ink/10 bg-white p-4">
+          <li key={i} className="rounded border border-ink/10 bg-surface p-4">
             <div className="flex justify-between gap-2">
               <Skeleton className="h-5 w-48" />
               <Skeleton className="h-5 w-20 rounded-full" />

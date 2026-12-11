@@ -1,77 +1,249 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { ArrowRight } from "lucide-react";
 import type { ProductWithVariants } from "@/lib/utils";
-import { ProductCard } from "./ProductCard";
+import { ProductCard, productPastel } from "./ProductCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 
-/** Client-side search + category filter over the server-fetched list. */
-export function ShopHome({ products }: { products: ProductWithVariants[] }) {
+/** localStorage key for the SAVE toggle on product cards. */
+const SAVED_KEY = "shoppie:saved:v1";
+
+function readSaved(): string[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(SAVED_KEY);
+    const parsed = raw ? (JSON.parse(raw) as unknown) : [];
+    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Small numbered eyebrow over a section title (DESIGN.md §22). */
+function Eyebrow({ index, label }: { index: string; label: string }) {
+  return (
+    <p className="text-xs font-extrabold uppercase tracking-[0.22em] text-muted-foreground">
+      <span className="text-brand">{index}</span> / {label}
+    </p>
+  );
+}
+
+/**
+ * Client-side search + category filter over the server-fetched list,
+ * plus the numbered editorial sections (DESIGN.md §22):
+ * 01 category tiles, 02 the product grid.
+ *
+ * `initialCategory` comes from the URL (?category=…) so footer links
+ * can land on a filtered grid; an unknown category falls back to all.
+ */
+export function ShopHome({
+  products,
+  initialCategory = "all",
+}: {
+  products: ProductWithVariants[];
+  initialCategory?: string;
+}) {
   const [search, setSearch] = useState("");
-  const [category, setCategory] = useState("all");
-
+  const [savedIds, setSavedIds] = useState<string[]>(() => readSaved());
   const categories = useMemo(
     () => [...new Set(products.map((p) => p.category))],
     [products],
   );
+  const [category, setCategory] = useState(() =>
+    categories.includes(initialCategory) ? initialCategory : "all",
+  );
+
+  // The home page is a server component: navigating between
+  // /?category=Men and /?category=Women re-renders it without
+  // remounting this client component, so a new prop must sync in.
+  useEffect(() => {
+    setCategory(
+      categories.includes(initialCategory) ? initialCategory : "all",
+    );
+  }, [initialCategory, categories]);
+
+  // Saved ids live in localStorage only — no account, no backend.
+  useEffect(() => {
+    setSavedIds(readSaved());
+  }, []);
+
+  function toggleSave(productId: string) {
+    setSavedIds((prev) => {
+      const next = prev.includes(productId)
+        ? prev.filter((id) => id !== productId)
+        : [...prev, productId];
+      try {
+        window.localStorage.setItem(SAVED_KEY, JSON.stringify(next));
+      } catch {
+        // Private mode / full storage: the toggle still works for
+        // this visit, it just won't persist.
+      }
+      return next;
+    });
+  }
 
   const filtered = products.filter((p) => {
     const matchesSearch =
       search.trim() === "" ||
       p.name.toLowerCase().includes(search.trim().toLowerCase());
-    const matchesCategory = category === "all" || p.category === category;
-    return matchesSearch && matchesCategory;
+    if (!matchesSearch) return false;
+    if (category === "saved") return savedIds.includes(p.id);
+    return category === "all" || p.category === category;
   });
 
+  function pickCategory(c: string) {
+    setCategory(c);
+    document
+      .getElementById("shop")
+      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  const chips = ["all", ...categories, ...(savedIds.length > 0 ? ["saved"] : [])];
+
   return (
-    <div id="products" className="scroll-mt-24">
-      <div className="mb-4">
-        <h2 className="font-display text-2xl font-extrabold tracking-[-0.02em]">
-          New arrivals
+    <div>
+      {/* 01 / Shop by category — one tile per category, with a real
+          product photo (or a pastel panel) and the product count.
+          Tapping a tile filters the grid below. */}
+      <section id="categories" className="mt-12 scroll-mt-24">
+        <Eyebrow index="01" label="Shop by category" />
+        <h2 className="mt-2 font-serif text-[clamp(34px,5vw,52px)] font-semibold leading-tight">
+          Start with the{" "}
+          <em className="italic text-brand">basics.</em>
         </h2>
-        {/* <p className="text-sm text-muted-foreground">ပစ္စည်းအသစ်များ</p> */}
-      </div>
-      <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center">
-        <Input
-          type="search"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search products…"
-          className="flex-1"
-        />
-        {/* Mobile: one horizontally scrolling row of pills (no wrap, no
-            page overflow, hidden scrollbar). Desktop: pills wrap. */}
-        <div
-          className="flex flex-nowrap gap-2 overflow-x-auto pb-1 [scrollbar-width:none] sm:flex-wrap sm:overflow-visible sm:pb-0 [&::-webkit-scrollbar]:hidden"
-          aria-label="Category filter"
-        >
-          {["all", ...categories].map((c) => (
-            <Button
-              key={c}
-              type="button"
-              size="sm"
-              variant={category === c ? "default" : "secondary"}
-              onClick={() => setCategory(c)}
-              aria-pressed={category === c}
-              className="shrink-0"
-            >
-              {c === "all" ? "All categories" : c}
-            </Button>
-          ))}
+        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+          {categories.map((c) => {
+            const inCategory = products.filter((p) => p.category === c);
+            const withPhoto = inCategory.find((p) => p.imageUrl);
+            const active = category === c;
+            return (
+              <button
+                key={c}
+                type="button"
+                onClick={() => pickCategory(c)}
+                aria-pressed={active}
+                className={cn(
+                  "group block text-left",
+                  active && "outline-2 outline-brand",
+                )}
+              >
+                <span
+                  className={cn(
+                    "relative block aspect-video overflow-hidden rounded sm:aspect-[4/4.6]",
+                    withPhoto
+                      ? "bg-panel"
+                      : productPastel(c, 0),
+                  )}
+                >
+                  {withPhoto?.imageUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={withPhoto.imageUrl}
+                      alt=""
+                      className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                    />
+                  ) : (
+                    <span className="absolute inset-0 flex items-center justify-center font-display text-6xl font-extrabold text-ink/40">
+                      {c.charAt(0)}
+                    </span>
+                  )}
+                </span>
+                <span className="mt-3 flex items-center justify-between gap-2">
+                  <span>
+                    <span className="block font-display text-2xl font-bold leading-tight">
+                      {c}
+                    </span>
+                    <span className="mt-0.5 block text-[12.5px] text-muted-foreground">
+                      {inCategory.length}{" "}
+                      {inCategory.length === 1 ? "product" : "products"}
+                    </span>
+                  </span>
+                  <span className="flex size-[38px] shrink-0 items-center justify-center rounded-full bg-brand text-white transition-colors group-hover:bg-brand-deep">
+                    <ArrowRight className="size-5" />
+                  </span>
+                </span>
+              </button>
+            );
+          })}
         </div>
-      </div>
-      {filtered.length === 0 ? (
-        <p className="py-12 text-center text-muted-foreground">
-          No products match — try a different search.
-        </p>
-      ) : (
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3">
-          {filtered.map((p, index) => (
-            <ProductCard key={p.id} product={p} index={index} />
-          ))}
+      </section>
+
+      {/* 02 / The most reached for — search + category chips + grid. */}
+      <section id="shop" className="mt-12 scroll-mt-24">
+        <div className="mb-4 flex items-end justify-between gap-4">
+          <div>
+            <Eyebrow index="02" label="The most reached for" />
+            <h2 className="mt-2 font-serif text-[clamp(34px,5vw,52px)] font-semibold leading-tight">
+              The <em className="italic text-brand">everyday edit.</em>
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setSearch("");
+              setCategory("all");
+            }}
+            className="hidden shrink-0 pb-1 text-sm font-bold underline decoration-brand decoration-2 underline-offset-4 sm:block"
+          >
+            View all
+          </button>
         </div>
-      )}
+        <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center">
+          <Input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search products…"
+            className="flex-1"
+          />
+          {/* Mobile: one horizontally scrolling row of pills (no wrap, no
+              page overflow, hidden scrollbar). Desktop: pills wrap. */}
+          <div
+            className="flex flex-nowrap gap-2 overflow-x-auto pb-1 [scrollbar-width:none] sm:flex-wrap sm:overflow-visible sm:pb-0 [&::-webkit-scrollbar]:hidden"
+            aria-label="Category filter"
+          >
+            {chips.map((c) => (
+              <Button
+                key={c}
+                type="button"
+                size="sm"
+                variant={category === c ? "default" : "secondary"}
+                onClick={() => setCategory(c)}
+                aria-pressed={category === c}
+                className="shrink-0 border-[1.5px] border-ink"
+              >
+                {c === "all"
+                  ? "All categories"
+                  : c === "saved"
+                    ? `Saved (${savedIds.length})`
+                    : c}
+              </Button>
+            ))}
+          </div>
+        </div>
+        {filtered.length === 0 ? (
+          <p className="py-12 text-center text-muted-foreground">
+            {category === "saved"
+              ? "No saved items yet — tap SAVE on a product to keep it here."
+              : "No products match — try a different search."}
+          </p>
+        ) : (
+          <div className="grid grid-cols-2 gap-x-[26px] gap-y-[18px] md:grid-cols-3 lg:grid-cols-4">
+            {filtered.map((p, index) => (
+              <ProductCard
+                key={p.id}
+                product={p}
+                index={index}
+                isSaved={savedIds.includes(p.id)}
+                onToggleSave={() => toggleSave(p.id)}
+              />
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 }

@@ -27,7 +27,16 @@
   --color-blueberry: var(--blueberry);
   --color-strawberry: var(--strawberry);
   --color-apricot: var(--apricot);
+  /* Kestrel × Lunera (DESIGN.md §22) */
+  --color-brand: var(--brand);
+  --color-brand-deep: var(--brand-deep);
+  --color-brand-soft: var(--brand-soft);
+  --color-surface: var(--surface);
+  --color-panel: var(--panel);
+  --color-line: var(--line);
+  --color-ink-soft: var(--ink-soft);
   --font-display: var(--font-baloo), var(--font-myanmar), sans-serif;
+  --font-serif: var(--font-playfair), var(--font-myanmar), Georgia, serif;
   --font-sans: var(--font-nunito), var(--font-myanmar), sans-serif;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -36,23 +45,23 @@
 }
 
 :root {
-  --background: #f7f3ec;
+  --background: #f4f3f0;
   --foreground: #17140f;
-  --card: #ffffff;
+  --card: #fffdf9;
   --card-foreground: #17140f;
-  --popover: #ffffff;
+  --popover: #fffdf9;
   --popover-foreground: #17140f;
   --primary: #17140f;
   --primary-foreground: #f7f3ec;
-  --secondary: #ffffff;
+  --secondary: #fffdf9;
   --secondary-foreground: #17140f;
-  --muted: #efe9dd;
-  --muted-foreground: #6b665e;
+  --muted: #efe9dc;
+  --muted-foreground: #847b6c;
   --accent: #d5e5be;
   --accent-foreground: #17140f;
   --destructive: #b3261e;
-  --border: #e5dfd2;
-  --input: #e5dfd2;
+  --border: #ddd5c5;
+  --input: #ddd5c5;
   --ring: #17140f;
   --pistachio: #d5e5be;
   --lemon: #f5e7a6;
@@ -60,7 +69,15 @@
   --blueberry: #c9d2f2;
   --strawberry: #f6c9cf;
   --apricot: #f7d2b8;
-  --radius: 1.25rem;
+  /* Kestrel × Lunera (DESIGN.md §22) */
+  --brand: #f35c29;
+  --brand-deep: #d9481a;
+  --brand-soft: #fde9e0;
+  --surface: #fffdf9;
+  --panel: #efe9dc;
+  --line: #ddd5c5;
+  --ink-soft: #4c463c;
+  --radius: 0.25rem;
 }
 
 body {
@@ -76,12 +93,13 @@ body {
   overflow-x: clip;
 }
 
+/* Editorial headlines are Playfair (DESIGN.md §22); Baloo 2 stays for
+   the logo, buttons, prices and stats via font-display. */
 h1,
 h2,
 h3 {
-  font-family: var(--font-display);
-  font-weight: 800;
-  letter-spacing: -0.02em;
+  font-family: var(--font-serif);
+  font-weight: 600;
 }
 
 h1 {
@@ -132,6 +150,11 @@ button:disabled {
 
 .toast-enter {
   animation: toast-in 0.25s ease-out both;
+}
+
+/* Quick-add modal entrance (same gentle fade + rise as page enter). */
+.quick-add-enter {
+  animation: enter 0.25s ease-out both;
 }
 
 main {

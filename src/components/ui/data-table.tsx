@@ -256,7 +256,7 @@ export function DataTable<TData>({
                 />
               </Button>
               {columnsOpen && (
-                <div className="absolute right-0 z-50 mt-2 w-48 rounded-[20px] border border-ink/10 bg-white p-2 shadow-md">
+                <div className="absolute right-0 z-50 mt-2 w-48 rounded border border-ink/10 bg-white p-2 shadow-md">
                   {hideableColumns.map((column) => {
                     const label =
                       typeof column.columnDef.header === "string"
@@ -287,7 +287,7 @@ export function DataTable<TData>({
       )}
 
       {/* Desktop table */}
-      <div className="hidden overflow-x-auto rounded-[20px] border border-ink/10 bg-white md:block">
+      <div className="hidden overflow-x-auto rounded border border-ink/10 bg-white md:block">
         <table className="w-full text-left text-sm">
           <thead>
             {table.getHeaderGroups().map((headerGroup) => (
@@ -368,7 +368,7 @@ export function DataTable<TData>({
       {renderMobileCard && (
         <ul className="space-y-4 md:hidden">
           {rows.length === 0 ? (
-            <li className="rounded-[20px] border border-ink/10 bg-white p-4 text-center text-sm text-muted-foreground">
+            <li className="rounded border border-ink/10 bg-white p-4 text-center text-sm text-muted-foreground">
               {emptyMessage}
             </li>
           ) : (

@@ -49,7 +49,7 @@ export function ProductDetail({ product }: { product: ProductWithVariants }) {
     <div className="grid gap-6 md:grid-cols-2 md:gap-8">
       <div>
         <div
-          className={`relative flex aspect-[4/5] items-center justify-center overflow-hidden rounded-[20px] font-display text-6xl font-extrabold text-ink/40 ${productPastel(product.category, 0)}`}
+          className={`relative flex aspect-[4/5] items-center justify-center overflow-hidden rounded font-display text-6xl font-extrabold text-ink/40 ${productPastel(product.category, 0)}`}
         >
           {displayImage ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -78,7 +78,7 @@ export function ProductDetail({ product }: { product: ProductWithVariants }) {
       </div>
       <div>
         <div className="flex items-start gap-2">
-          <h1 className="font-display text-2xl font-extrabold tracking-[-0.02em]">{product.name}</h1>
+          <h1 className="font-serif text-2xl font-semibold">{product.name}</h1>
           {product.isSample && <Badge className="shrink-0">နမူနာ</Badge>}
         </div>
         <p className="mt-1 text-sm text-muted-foreground">{product.category}</p>

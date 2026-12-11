@@ -107,12 +107,12 @@ export default function OrdersPage() {
   if (isPending || !session?.user) {
     return (
       <div>
-        <h1 className="mb-4 font-display text-2xl font-extrabold tracking-[-0.02em]">
+        <h1 className="mb-4 font-serif text-2xl font-semibold">
           My orders
         </h1>
         <ul className="space-y-4" aria-label="Loading orders">
           {[0, 1].map((i) => (
-            <li key={i} className="rounded-[20px] border border-ink/10 bg-white p-4">
+            <li key={i} className="rounded border border-ink/10 bg-surface p-4">
               <div className="flex justify-between gap-2">
                 <Skeleton className="h-5 w-48" />
                 <Skeleton className="h-5 w-20 rounded-full" />
@@ -160,7 +160,7 @@ export default function OrdersPage() {
   function mobileCard(row: Row<OrderWithItems>) {
     const o = row.original;
     return (
-      <div className="rounded-[20px] border border-ink/10 bg-white p-4">
+      <div className="rounded border border-ink/10 bg-surface p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="font-bold">
             Order {o.id.slice(0, 8)} · {formatKs(o.totalAmount)}
@@ -194,14 +194,14 @@ export default function OrdersPage() {
 
   return (
     <div>
-      <h1 className="mb-4 font-display text-2xl font-extrabold tracking-[-0.02em]">
+      <h1 className="mb-4 font-serif text-2xl font-semibold">
         My orders
       </h1>
 
       {isLoading && (
         <ul className="space-y-4" aria-label="Loading orders">
           {[0, 1].map((i) => (
-            <li key={i} className="rounded-[20px] border border-ink/10 bg-white p-4">
+            <li key={i} className="rounded border border-ink/10 bg-surface p-4">
               <div className="flex justify-between gap-2">
                 <Skeleton className="h-5 w-48" />
                 <Skeleton className="h-5 w-20 rounded-full" />
