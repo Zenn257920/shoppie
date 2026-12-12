@@ -1,78 +1,86 @@
-# Shoppie — Online Clothes Shop (V1)
+# Shoppie — Online Clothes Shop
 
-A real online shop: browse clothes, add to cart, check out with Cash on
-Delivery, KBZPay or WavePay (payment proof upload), track the order by
-phone. Admin area for products, stock, orders and sales.
+A production e-commerce web app for buying clothes online in Myanmar, with
+cash-on-delivery and local mobile payments, private payment-proof
+verification, and a complete admin panel for running the shop.
 
-## Tech stack
+**Live:** [shoppie.kaunghtetzanthar.com](https://shoppie.kaunghtetzanthar.com)
 
-- **Next.js 15** (App Router) + **TypeScript** + **Tailwind CSS v4**
-- **Neon Postgres** (project `online-shop`) + **Drizzle ORM**
-  (Neon HTTP driver — `pg` Pool TCP is blocked from this VM)
-- **Client state:** Redux Toolkit (cart + toast)
-- **Server state:** TanStack Query (products / orders fetching)
-- **Auth:** Better Auth (email + password; admin = `is_admin` flag)
-- **Deploy:** Vercel + GitHub
+## Features
 
-## Run it
+### For customers
+
+- Browse, search, and filter products by category (Men / Women / Unisex / Kids)
+- Product detail pages with per-variant stock (size × colour) and variant photos
+- Cart and checkout with **Cash on Delivery**, **KBZPay**, or **WavePay**
+- Payment-proof upload for prepaid orders, stored privately and visible only
+  to the order owner and the admin
+- Order tracking: pending → confirmed → delivering → delivered / cancelled
+- Guest browsing; an account is required only to check out
+- Flat **5,000 Ks** delivery fee per order, covering 33 Yangon townships
+  (delivery within 2 days) and 8 other cities (within 1 week)
+- Forgot-password flow with a time-limited email reset link
+
+### For the admin
+
+- Product, variant, and stock management with image upload
+- Order management with status updates and stock restoration on cancellation
+- Payment-proof verification
+- Sales summary dashboard
+
+## Tech Stack
+
+| Layer | Choice |
+| --- | --- |
+| Framework | Next.js 15 (App Router) + TypeScript |
+| Client state | Redux Toolkit |
+| Server state | TanStack Query |
+| Database | Neon Postgres + Drizzle ORM |
+| Authentication | Better Auth (email + password) |
+| Styling | Tailwind CSS, shadcn/ui |
+| File storage | Vercel Blob (public product images, private payment proofs) |
+| Hosting | Vercel |
+
+## Getting Started
 
 ```bash
 npm install
-cp .env.example .env.local   # then fill in the real DATABASE_URL etc.
-npm run db:push              # create the tables in Neon (laptop)
-# On this VM, drizzle-kit push cannot connect (TCP blocked) — use instead:
-npm run db:apply             # apply ./drizzle/*.sql via the Neon HTTP driver
-npm run db:seed              # 6 sample products (marked နမူနာ)
+cp .env.example .env.local   # fill in the values below
+npm run db:push              # create the tables
+npm run db:seed              # seed sample products
 npm run dev                  # http://localhost:3000
 ```
 
-`.env.local` is gitignored — never commit it, never paste its values in chat.
+### Environment variables
 
-## Structure
+| Name | Purpose |
+| --- | --- |
+| `DATABASE_URL` | Neon Postgres connection string |
+| `BETTER_AUTH_SECRET` | Session signing secret |
+| `BETTER_AUTH_URL` | Canonical app URL |
+| `BLOB_READ_WRITE_TOKEN` | Public product-image uploads |
+| `PROOF_BLOB_READ_WRITE_TOKEN` | Private payment-proof uploads |
+| `GMAIL_USER` / `GMAIL_APP_PASSWORD` | Password-reset email (Gmail SMTP) |
 
-```
-src/app/            pages: home, products/[id], cart, checkout, orders (track),
-                    login, register, admin/*, api/*
-src/app/api/        products, checkout, upload-proof, orders/track,
-                    admin/orders, admin/products, auth/[...all]
-src/components/     shop/ (Header, ProductCard, VariantPicker, Toast…)
-                    admin/ (AdminNav)
-src/db/             schema.ts (9 tables), index.ts (Neon HTTP driver), seed.ts
-src/lib/            auth.ts, auth-client.ts, products.ts, require-admin.ts,
-                    constants.ts (fees, statuses), utils.ts, types.ts
-src/store/          Redux store + cartSlice + uiSlice + Providers
-src/hooks/          useProducts, useOrders (TanStack Query)
-```
-
-## Tables
-
-Better Auth: `user` (phone + `is_admin`), `session`, `account`,
-`verification`. Shop: `products`, `variants` (size/color, per-variant
-stock), `orders` (status pending/confirmed/delivering/delivered/cancelled,
-payment cod/kbzpay/wavepay, proof URL, delivery address),
-`order_items` (price snapshots), `wallet_transactions` (v2 wallet — v1
-only defines the table).
-
-## V1 scope — and what is NOT in v1
-
-- ✅ Guest checkout (name + phone + address, no login needed)
-- ✅ COD + KBZPay/WavePay with proof upload (files land in
-  `public/uploads` in dev)
-- ✅ Order tracking by phone, admin order status changes
-- ❌ Telegram bot login + MMK wallet (v2)
-- ❌ Delivery-fee calculation — `DELIVERY_FEE_KYATS = 0` for now, see
-  `src/lib/constants.ts` TODO
-- ❌ Production file storage — proof uploads must move to S3/R2 before
-  launch, see `src/app/api/upload-proof/route.ts` TODO
-- ❌ Password-reset mail — no sender configured yet, see
-  `src/lib/auth.ts` TODO
-- ❌ Admin add/edit product forms — list first, forms next, see
-  `src/app/admin/products/page.tsx` TODO
-```
+Never commit real values — `.env.local` is gitignored.
 
 ## Scripts
 
-- `npm run dev` / `build` / `start` / `lint`
-- `npm run db:push` — apply `src/db/schema.ts` to Neon (drizzle-kit)
-- `npm run db:seed` — seed the 6 sample products
-- `npm run db:studio` — Drizzle Studio
+| Command | Description |
+| --- | --- |
+| `npm run dev` | Start the development server |
+| `npm run build` | Production build |
+| `npm run lint` | Lint the codebase |
+| `npm run db:push` | Push the Drizzle schema to the database |
+| `npm run db:seed` | Seed sample products |
+| `npm run db:studio` | Open Drizzle Studio |
+
+## Design Notes
+
+- **State split by design:** Redux Toolkit owns client state (cart, toasts);
+  TanStack Query owns server state (products, orders). No Redux thunks for
+  fetching.
+- **Money is validated on the server:** delivery zone and fee are checked
+  server-side; totals sent by the client are never trusted.
+- **Payment proofs are private:** proofs are referenced by ID and served
+  only to the order owner or an admin, never by public URL.
