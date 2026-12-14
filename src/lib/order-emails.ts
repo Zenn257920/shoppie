@@ -48,8 +48,17 @@ export interface OrderEmailData {
   deliveryEta: string;
   deliveryFeeKyats: number;
   paymentMethod: PaymentMethod;
+  /** Promo code applied at checkout (null/absent = none). The
+   * discount came off the items subtotal only, never the fee. */
+  promoCode?: string | null;
+  discountAmount?: number;
   totalAmount: number;
   lines: OrderEmailLine[];
+}
+
+/** True when the order actually got money off via a promo code. */
+function hasDiscount(data: OrderEmailData): boolean {
+  return (data.discountAmount ?? 0) > 0;
 }
 
 /** Customer-typed fields go into HTML mail — always escape them. */
@@ -90,10 +99,17 @@ function adminEmail(data: OrderEmailData): {
     ? "Payment proof was uploaded with the order — please verify it in Admin → Orders (promised within 1 hour)."
     : "Cash on Delivery — collect payment when the order is delivered.";
   const subject = `New ${SHOP_NAME} order — ${formatKs(data.totalAmount)} (${method})`;
+  const promoText = hasDiscount(data)
+    ? `Promo (${data.promoCode}): -${formatKs(data.discountAmount ?? 0)}`
+    : null;
+  const promoHtml = hasDiscount(data)
+    ? `Promo (${escapeHtml(data.promoCode ?? "")}): -${formatKs(data.discountAmount ?? 0)}<br>`
+    : "";
   const text = [
     `New order ${data.orderId}`,
     "",
     itemsText(data.lines),
+    ...(promoText ? [promoText] : []),
     `Delivery fee: ${formatKs(data.deliveryFeeKyats)}`,
     `Total: ${formatKs(data.totalAmount)}`,
     `Payment: ${method}`,
@@ -107,7 +123,7 @@ function adminEmail(data: OrderEmailData): {
   const html = [
     `<p>New order <strong>${escapeHtml(data.orderId)}</strong></p>`,
     itemsHtml(data.lines),
-    `<p>Delivery fee: ${formatKs(data.deliveryFeeKyats)}<br>Total: <strong>${formatKs(data.totalAmount)}</strong><br>Payment: ${method}</p>`,
+    `<p>${promoHtml}Delivery fee: ${formatKs(data.deliveryFeeKyats)}<br>Total: <strong>${formatKs(data.totalAmount)}</strong><br>Payment: ${method}</p>`,
     `<p>${proofNote}</p>`,
     `<p>Customer: ${escapeHtml(data.customerName)} (${escapeHtml(data.customerPhone)}, ${escapeHtml(data.customerEmail)})<br>Deliver to: ${escapeHtml(data.deliveryZoneName)} — ${escapeHtml(data.deliveryAddress)}</p>`,
     `<p><a href="${SHOP_URL}/admin/orders">Open Admin → Orders</a></p>`,
@@ -125,6 +141,12 @@ function customerEmail(data: OrderEmailData): {
     ? "ငွေလွှဲပြေစာ (payment proof) ကို ၁ နာရီအတွင်း စစ်ဆေးအတည်ပြုပေးပါမည်။"
     : "ပစ္စည်းရောက်ရှိချိန်မှ ငွေသားဖြင့် ပေးချေပါ။";
   const subject = `${SHOP_NAME} အော်ဒါ လက်ခံရရှိပါပြီ — ${formatKs(data.totalAmount)}`;
+  const promoText = hasDiscount(data)
+    ? `ပရိုမိုကုဒ် (${data.promoCode}): -${formatKs(data.discountAmount ?? 0)}`
+    : null;
+  const promoHtml = hasDiscount(data)
+    ? `ပရိုမိုကုဒ် (${escapeHtml(data.promoCode ?? "")}): -${formatKs(data.discountAmount ?? 0)}<br>`
+    : "";
   const text = [
     `မင်္ဂလာပါ ${data.customerName}၊`,
     "",
@@ -132,6 +154,7 @@ function customerEmail(data: OrderEmailData): {
     `အော်ဒါနံပါတ်: ${data.orderId}`,
     "",
     itemsText(data.lines),
+    ...(promoText ? [promoText] : []),
     `ပို့ခ: ${formatKs(data.deliveryFeeKyats)}`,
     `စုစုပေါင်း: ${formatKs(data.totalAmount)}`,
     `ငွေပေးချေမှု: ${method}`,
@@ -149,7 +172,7 @@ function customerEmail(data: OrderEmailData): {
     `<p>မင်္ဂလာပါ ${escapeHtml(data.customerName)}၊</p>`,
     `<p>သင့်အော်ဒါကို လက်ခံရရှိပါပြီ။<br>အော်ဒါနံပါတ်: ${escapeHtml(data.orderId)}</p>`,
     itemsHtml(data.lines),
-    `<p>ပို့ခ: ${formatKs(data.deliveryFeeKyats)}<br>စုစုပေါင်း: <strong>${formatKs(data.totalAmount)}</strong><br>ငွေပေးချေမှု: ${method}</p>`,
+    `<p>${promoHtml}ပို့ခ: ${formatKs(data.deliveryFeeKyats)}<br>စုစုပေါင်း: <strong>${formatKs(data.totalAmount)}</strong><br>ငွေပေးချေမှု: ${method}</p>`,
     `<p>${paymentNote}</p>`,
     `<p>ပို့ဆောင်မည့်ဒေသ: ${escapeHtml(data.deliveryZoneName)}<br>ပို့ဆောင်ချိန်: ${escapeHtml(data.deliveryEta)}</p>`,
     "<p>ပို့ဆောင်၍ မရနိုင်ပါက ပေးချေထားသောငွေကို အပြည့်အဝ ပြန်အမ်းပေးပါမည်။</p>",

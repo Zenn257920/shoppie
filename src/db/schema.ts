@@ -115,6 +115,23 @@ export const variants = pgTable("variants", {
 }, (table) => [check("variants_stock_nonnegative", sql`${table.stock} >= 0`)]);
 
 /**
+ * Extra product photos for the detail-page gallery (batch 2,
+ * 2026-12-14). `products.image_url` stays the card / main photo;
+ * these rows are additional detail-page images shown as thumbnails
+ * in sort_order. Real photos only (DESIGN.md §9) — rows are created
+ * only from admin uploads, never seeded.
+ */
+export const productImages = pgTable("product_images", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  productId: uuid("product_id")
+    .notNull()
+    .references(() => products.id, { onDelete: "cascade" }),
+  url: text("url").notNull(),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+/**
  * Payment proofs (KBZPay / WavePay screenshots) — PRIVATE (Fix 1,
  * 2026-12-05). One row per upload. The file itself lives in private
  * storage only (src/lib/proof-storage.ts — a private Vercel Blob
@@ -185,9 +202,48 @@ export const orders = pgTable("orders", {
   paymentProofId: uuid("payment_proof_id"),
   // Total in Ks, snapshotted at checkout (price + delivery fee).
   totalAmount: integer("total_amount").notNull(),
+  // Promo code applied at checkout (batch 2, 2026-12-14), snapshotted
+  // as the code text so order history survives the code being deleted.
+  // Null = no promo. discount_amount is the Ks taken off the items
+  // subtotal (delivery fee is never discounted); total_amount above
+  // already includes it: subtotal - discount + fee.
+  promoCode: text("promo_code"),
+  discountAmount: integer("discount_amount").notNull().default(0),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
+
+/**
+ * Promo codes (batch 2, 2026-12-14). Kaung creates codes himself in
+ * the admin — none are seeded. The discount applies to the items
+ * subtotal only, never the delivery fee, and never exceeds the
+ * subtotal. Checkout validates server-side (active, expiry, usage
+ * limit, minimum order) and claims a usage slot with a conditional
+ * UPDATE so concurrent checkouts cannot exceed usage_limit.
+ * discount_type: "percent" (1-100) | "fixed" (Ks). Money is integer Ks.
+ */
+export const promoCodes = pgTable(
+  "promo_codes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    // Stored uppercase; lookups normalise the typed code the same way.
+    code: text("code").notNull().unique(),
+    discountType: text("discount_type").notNull(),
+    discountValue: integer("discount_value").notNull(),
+    // Minimum items subtotal (Ks) for the code to apply. Null = none.
+    minOrderAmount: integer("min_order_amount"),
+    active: boolean("active").notNull().default(true),
+    expiresAt: timestamp("expires_at"),
+    // Max successful orders with this code. Null = unlimited.
+    usageLimit: integer("usage_limit"),
+    usedCount: integer("used_count").notNull().default(0),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    check("promo_codes_discount_value_positive", sql`${table.discountValue} > 0`),
+    check("promo_codes_used_count_nonnegative", sql`${table.usedCount} >= 0`),
+  ],
+);
 
 export const orderItems = pgTable("order_items", {
   id: uuid("id").primaryKey().defaultRandom(),

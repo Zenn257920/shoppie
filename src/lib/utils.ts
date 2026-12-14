@@ -44,8 +44,17 @@ export function variantPrice(
 export type ProductRow = typeof products.$inferSelect;
 export type VariantRow = typeof variants.$inferSelect;
 
+/** One extra gallery photo of a product (product_images row, trimmed). */
+export interface GalleryImage {
+  id: string;
+  url: string;
+  sortOrder: number;
+}
+
 export type ProductWithVariants = ProductRow & {
   variants: VariantRow[];
+  /** Extra gallery photos, ordered by sortOrder (empty = none). */
+  galleryImages: GalleryImage[];
   /** Lowest / highest price across variants (same when no overrides). */
   minPrice: number;
   maxPrice: number;
@@ -56,11 +65,13 @@ export type ProductWithVariants = ProductRow & {
 export function withVariantStats(
   product: ProductRow,
   variants: VariantRow[],
+  galleryImages: GalleryImage[] = [],
 ): ProductWithVariants {
   const prices = variants.map((v) => variantPrice(product, v));
   return {
     ...product,
     variants,
+    galleryImages,
     minPrice: prices.length ? Math.min(...prices) : product.basePrice,
     maxPrice: prices.length ? Math.max(...prices) : product.basePrice,
     totalStock: variants.reduce((sum, v) => sum + v.stock, 0),

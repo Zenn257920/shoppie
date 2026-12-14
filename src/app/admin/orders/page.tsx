@@ -290,6 +290,12 @@ export default function AdminOrdersPage() {
             <span className="font-bold">Payment: </span>
             {order.paymentMethod}
           </p>
+          {order.discountAmount > 0 && (
+            <p>
+              <span className="font-bold">Promo: </span>
+              {order.promoCode} (−{formatKs(order.discountAmount)} off items)
+            </p>
+          )}
           <p className="break-all text-muted-foreground">
             Order {order.id}
           </p>

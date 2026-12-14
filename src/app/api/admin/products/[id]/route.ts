@@ -3,7 +3,13 @@ import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
-import { orderItems, orders, products, variants } from "@/db/schema";
+import {
+  orderItems,
+  orders,
+  productImages,
+  products,
+  variants,
+} from "@/db/schema";
 import { getProductById } from "@/lib/products";
 import { productPatchSchema } from "@/lib/product-schema";
 import { requireAdmin } from "@/lib/require-admin";
@@ -21,7 +27,9 @@ import { requireAdmin } from "@/lib/require-admin";
  * product name / size / color / price at checkout, so order history
  * never needs the variant row; a delivered order never touches stock
  * again, and a cancelled order's stock was already restored at cancel
- * time (src/lib/order-stock.ts).
+ * time (src/lib/order-stock.ts). Gallery photos: when galleryImages is
+ * present in the body it replaces the product's whole gallery (delete +
+ * re-insert, sort_order = index); absent leaves the gallery unchanged.
  *
  * Changes run in one atomic Neon HTTP batch.
  */
@@ -194,6 +202,28 @@ export async function PATCH(
     }
     for (const variantId of variantIdsToDelete) {
       changes.push(db.delete(variants).where(eq(variants.id, variantId)));
+    }
+  }
+  if (parsed.data.galleryImages !== undefined) {
+    // Replace the whole gallery in the same atomic batch: delete the
+    // existing rows, then insert the new list in admin-chosen order
+    // (sort_order = index). An empty list just clears the gallery.
+    changes.push(
+      db.delete(productImages).where(eq(productImages.productId, id)),
+    );
+    if (parsed.data.galleryImages.length > 0) {
+      const now = new Date();
+      changes.push(
+        db.insert(productImages).values(
+          parsed.data.galleryImages.map((image, index) => ({
+            id: randomUUID(),
+            productId: id,
+            url: image.url,
+            sortOrder: index,
+            createdAt: now,
+          })),
+        ),
+      );
     }
   }
   if (changes.length > 0) {

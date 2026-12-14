@@ -42,6 +42,11 @@ export function EditProductForm({
         basePrice: String(product.basePrice),
         category: product.category,
         imageUrl: product.imageUrl,
+        // ?? [] guards a stale cached product from before the gallery
+        // existed (unstable_cache entry without the field).
+        galleryImages: (product.galleryImages ?? []).map((image) => ({
+          url: image.url,
+        })),
         isSample: product.isSample,
         variants: product.variants,
       }}

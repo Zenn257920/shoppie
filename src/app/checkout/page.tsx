@@ -110,6 +110,21 @@ export default function CheckoutPage() {
    * ProductFormFields (small text-destructive under the field, cleared
    * when the field is edited). */
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  /** Promo code (batch 2): the typed code, the applied code with the
+   * discount the server previewed for `subtotal`, and its error.
+   * The discount is display-only here — checkout re-validates the
+   * code against the server subtotal and is the authority. */
+  const [promoInput, setPromoInput] = useState("");
+  const [appliedPromo, setAppliedPromo] = useState<{
+    code: string;
+    discountAmount: number;
+    subtotal: number;
+  } | null>(null);
+  const [promoError, setPromoError] = useState("");
+  const [applyingPromo, setApplyingPromo] = useState(false);
+  /** Monotonic id so a slow validate response can never overwrite a
+   * newer apply / re-validate / remove. */
+  const promoRequestRef = useRef(0);
 
   // Restore the saved draft once, on mount (client only — localStorage
   // does not exist during SSR, and the mounted gate above keeps the
@@ -207,13 +222,100 @@ export default function CheckoutPage() {
   const isOtherArea = zoneId === OTHER_AREA_ID;
   const deliverable = zone !== null;
   const deliveryFee = zone ? zone.feeKyats : 0;
-  const total = subtotal + deliveryFee;
+  // Promo discount comes off the items subtotal only — the delivery
+  // fee is unchanged (server enforces the same at checkout).
+  const discount = appliedPromo?.discountAmount ?? 0;
+  const total = subtotal - discount + deliveryFee;
 
   function handleZoneChange(value: string) {
     setZoneId(value);
     dispatch(setDeliveryZone(value));
     clearFieldError("deliveryZone");
   }
+
+  /** Preview a code via /api/promo/validate. Returns the applied
+   * state on success; on failure sets the Burmese error and returns
+   * null. Stale responses (a newer request started meanwhile) are
+   * dropped via promoRequestRef. */
+  async function validatePromoCode(code: string, forSubtotal: number) {
+    const requestId = ++promoRequestRef.current;
+    const res = await fetch("/api/promo/validate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code, subtotal: forSubtotal }),
+    });
+    const json = (await res.json().catch(() => ({}))) as {
+      code?: string;
+      discountAmount?: number;
+      error?: string;
+    };
+    if (requestId !== promoRequestRef.current) return null;
+    if (!res.ok || typeof json.discountAmount !== "number") {
+      setPromoError(
+        json.error ?? "ပရိုမိုကုဒ် စစ်ဆေးခြင်း မအောင်မြင်ပါ။ ထပ်ကြိုးစားပေးပါ။",
+      );
+      return null;
+    }
+    setPromoError("");
+    return {
+      code: json.code ?? code,
+      discountAmount: json.discountAmount,
+      subtotal: forSubtotal,
+    };
+  }
+
+  async function handleApplyPromo() {
+    const code = promoInput.trim();
+    if (!code || applyingPromo) return;
+    setApplyingPromo(true);
+    try {
+      const applied = await validatePromoCode(code, subtotal);
+      if (applied) {
+        setAppliedPromo(applied);
+        setPromoInput("");
+      }
+    } catch {
+      setPromoError("ပရိုမိုကုဒ် စစ်ဆေးခြင်း မအောင်မြင်ပါ။ ထပ်ကြိုးစားပေးပါ။");
+    } finally {
+      setApplyingPromo(false);
+    }
+  }
+
+  function handleRemovePromo() {
+    promoRequestRef.current++;
+    setAppliedPromo(null);
+    setPromoError("");
+  }
+
+  // The cart can change while a code is applied (edit cart and come
+  // back, quantity changes) — re-validate against the new subtotal
+  // so the shown discount is never stale: update it, or clear the
+  // code with the server's error (e.g. below the minimum now).
+  useEffect(() => {
+    if (!appliedPromo || placedOrderId) return;
+    if (appliedPromo.subtotal === subtotal) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const applied = await validatePromoCode(appliedPromo.code, subtotal);
+        if (cancelled) return;
+        // validatePromoCode already set the error on failure.
+        setAppliedPromo(applied);
+      } catch {
+        if (!cancelled) {
+          setAppliedPromo(null);
+          setPromoError(
+            "ပရိုမိုကုဒ် စစ်ဆေးခြင်း မအောင်မြင်ပါ။ ထပ်ကြိုးစားပေးပါ။",
+          );
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // validatePromoCode is re-created every render; the effect must
+    // only run when the subtotal / applied code actually changes.
+  }, [subtotal, appliedPromo, placedOrderId]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -278,6 +380,8 @@ export default function CheckoutPage() {
           deliveryZone: parsed.data.deliveryZone,
           paymentMethod: parsed.data.paymentMethod,
           paymentProofId: currentProofId ?? undefined,
+          // Only the code is sent — the server computes the discount.
+          promoCode: appliedPromo?.code,
           items: items.map((i) => ({
             variantId: i.variantId,
             quantity: i.quantity,
@@ -285,10 +389,23 @@ export default function CheckoutPage() {
         }),
       });
       const json = await res.json();
-      if (!res.ok)
+      if (!res.ok) {
+        // The code stopped being valid between apply and submit
+        // (expired, limit reached, …): clear the applied state so
+        // the totals no longer promise a discount, and show the
+        // server's Burmese error by the promo field as well as in
+        // the usual error area / toast below.
+        if (json.promoError) {
+          promoRequestRef.current++;
+          setAppliedPromo(null);
+          setPromoError(
+            json.error ?? "ပရိုမိုကုဒ် အသုံးပြု၍ မရတော့ပါ။",
+          );
+        }
         throw new Error(
           json.error ?? "အော်ဒါတင်ခြင်း မအောင်မြင်ပါ။ ထပ်ကြိုးစားပေးပါ။",
         );
+      }
       // Order placed — the saved draft has done its job.
       try {
         window.localStorage.removeItem(CHECKOUT_DRAFT_KEY);
@@ -416,11 +533,89 @@ export default function CheckoutPage() {
               </p>
             )}
           </div>
+          {/* Promo code: type a code and Apply — the server previews
+              the discount; checkout re-validates it for real. The
+              discount is off the items subtotal only, the delivery
+              fee never changes. */}
+          <div className="mt-4 border-t border-ink/10 pt-3">
+            {appliedPromo ? (
+              <p className="mb-1 text-sm font-medium">ပရိုမိုကုဒ်</p>
+            ) : (
+              <label htmlFor="checkout-promo" className="mb-1 block text-sm font-medium">
+                ပရိုမိုကုဒ်
+              </label>
+            )}
+            {appliedPromo ? (
+              <div className="flex min-h-11 flex-wrap items-center gap-2">
+                <span className="rounded-full bg-brand-soft px-3 py-1.5 text-sm font-bold text-brand-deep">
+                  {appliedPromo.code}
+                </span>
+                <span className="text-sm font-bold">
+                  ပရိုမိုကုဒ် အသုံးပြုပြီးပါပြီ
+                </span>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={handleRemovePromo}
+                  className="ml-auto"
+                >
+                  ဖယ်ရှားရန်
+                </Button>
+              </div>
+            ) : (
+              <div className="flex gap-2">
+                <Input
+                  id="checkout-promo"
+                  value={promoInput}
+                  onChange={(e) => {
+                    setPromoInput(e.target.value);
+                    if (promoError) setPromoError("");
+                  }}
+                  onKeyDown={(e) => {
+                    // Enter in the promo field applies the code —
+                    // it must not submit the whole order form.
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      void handleApplyPromo();
+                    }
+                  }}
+                  placeholder="ပရိုမိုကုဒ် ထည့်ပါ"
+                  autoCapitalize="characters"
+                  autoCorrect="off"
+                  className="min-w-0 flex-1"
+                />
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => void handleApplyPromo()}
+                  disabled={applyingPromo || promoInput.trim() === ""}
+                  className="shrink-0"
+                >
+                  {applyingPromo ? "စစ်ဆေးနေသည်…" : "အသုံးပြုရန်"}
+                </Button>
+              </div>
+            )}
+            {promoError && (
+              <p className="mt-1 text-xs font-bold text-destructive">
+                {promoError}
+              </p>
+            )}
+            <p className="mt-1 text-xs text-muted-foreground">
+              လျှော့စျေးသည် ပစ္စည်းတန်ဖိုးအတွက်သာ ဖြစ်ပြီး ပို့ခ မပြောင်းလဲပါ။
+            </p>
+          </div>
           <div className="mt-3 space-y-1 text-sm">
             <p className="flex justify-between">
               <span>Items ({items.length})</span>
               <span>{formatKs(subtotal)}</span>
             </p>
+            {appliedPromo && discount > 0 && (
+              <p className="flex justify-between font-bold text-brand-deep">
+                <span>ပရိုမိုကုဒ် ({appliedPromo.code})</span>
+                <span>−{formatKs(discount)}</span>
+              </p>
+            )}
             <p className="flex justify-between">
               <span>Delivery</span>
               <span>
@@ -436,7 +631,7 @@ export default function CheckoutPage() {
               <span>
                 {deliverable
                   ? formatKs(total)
-                  : `${formatKs(subtotal)} (ပို့ခ မပါ)`}
+                  : `${formatKs(subtotal - discount)} (ပို့ခ မပါ)`}
               </span>
             </p>
           </div>

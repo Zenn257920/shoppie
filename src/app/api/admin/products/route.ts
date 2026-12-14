@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
-import { products, variants } from "@/db/schema";
+import { productImages, products, variants } from "@/db/schema";
 import { getAdminProducts } from "@/lib/admin-cache";
 import { productFormSchema } from "@/lib/product-schema";
 import { requireAdmin } from "@/lib/require-admin";
@@ -19,10 +19,10 @@ export async function GET() {
 }
 
 /**
- * POST /api/admin/products — create a product with its variants (admin only).
- * The body is validated with the shared productFormSchema (same schema the
- * admin form uses). Product and variants are inserted in one atomic
- * Neon HTTP batch.
+ * POST /api/admin/products — create a product with its variants and
+ * gallery photos (admin only). The body is validated with the shared
+ * productFormSchema (same schema the admin form uses). Product, variants
+ * and gallery rows are inserted in one atomic Neon HTTP batch.
  */
 export async function POST(req: Request) {
   const admin = await requireAdmin();
@@ -47,6 +47,7 @@ export async function POST(req: Request) {
   const { name, description, basePrice, category, imageUrl, isSample } =
     parsed.data;
   const cleanVariants = parsed.data.variants;
+  const cleanGalleryImages = parsed.data.galleryImages;
 
   const productId = randomUUID();
   // createdAt is set here only so the in-memory rows match the drizzle
@@ -75,15 +76,32 @@ export async function POST(req: Request) {
     imageUrl: v.imageUrl ?? null,
     createdAt: now,
   }));
-  await db.batch([
-    db.insert(products).values(productRow),
-    db.insert(variants).values(variantRows),
-  ]);
+  // Gallery photos keep the admin's chosen order: sortOrder = index.
+  const galleryRows = cleanGalleryImages.map((image, index) => ({
+    id: randomUUID(),
+    productId,
+    url: image.url,
+    sortOrder: index,
+    createdAt: now,
+  }));
+  // Same collect-then-batch pattern as the PATCH route.
+  const inserts = [];
+  inserts.push(db.insert(products).values(productRow));
+  inserts.push(db.insert(variants).values(variantRows));
+  if (galleryRows.length > 0) {
+    inserts.push(db.insert(productImages).values(galleryRows));
+  }
+  await db.batch([inserts[0], ...inserts.slice(1)]);
   revalidateTag("admin-products");
   revalidateTag("admin-dashboard");
   revalidateTag("shop-products");
 
-  return NextResponse.json(withVariantStats(productRow, variantRows), {
-    status: 201,
-  });
+  return NextResponse.json(
+    withVariantStats(
+      productRow,
+      variantRows,
+      galleryRows.map(({ id, url, sortOrder }) => ({ id, url, sortOrder })),
+    ),
+    { status: 201 },
+  );
 }

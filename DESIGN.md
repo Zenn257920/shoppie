@@ -889,3 +889,41 @@ shop deliberately differs from the demo.
   data in caches, no offline shop promises.
 - **Security headers:** Phase 3 shipped with this batch (§21), CSP
   still Report-Only.
+
+## 24. Enhancement batch 2 (added 2026-12-14 — Kaung: "အကုန်လုပ်")
+
+Migration `drizzle/0006_batch2_gallery_promo_cancel.sql` (additive,
+applied to production Neon via HTTP driver before the code push):
+`product_images`, `promo_codes`, `orders.promo_code`,
+`orders.discount_amount`.
+
+- **Product gallery:** `products.image_url` stays the card/main
+  photo; `product_images` rows are extra detail-page photos
+  (sort_order, max 10, admin multi-upload with the batch-1 client
+  resize, reorder/remove in the product form). Detail page shows a
+  thumbnail row only when there is more than one image; tapping a
+  thumbnail overrides the main image until the variant selection
+  changes; the §17 variant-photo + နမူနာ ပုံ sample rules are
+  unchanged. Empty gallery renders exactly as before. Real photos
+  only — nothing seeded.
+- **Promo codes:** Kaung creates codes in Admin → Promo codes; none
+  are seeded. Percent (1–100) or fixed Ks, optional minimum items
+  subtotal, expiry, usage limit, active toggle; code text is
+  immutable after creation and a used code cannot be deleted
+  (deactivate instead). The discount applies to the items subtotal
+  only — the delivery fee never changes — never exceeds the
+  subtotal, percent floored to integer Ks. Checkout validates
+  server-side and claims a usage slot with a conditional UPDATE
+  (proof-claim pattern), so concurrent checkouts cannot exceed the
+  usage limit; a failed order releases the slot. Orders snapshot
+  `promo_code` + `discount_amount`; shown in My Orders, admin order
+  detail and both order emails.
+- **Customer order cancel:** My Orders cancel button on `pending`
+  orders only, Burmese confirmation dialog. One atomic SQL
+  statement claims the order (`WHERE status='pending'` + owner),
+  restores stock and gives back the promo usage slot — an admin
+  confirming at the same moment wins or loses cleanly, stock can
+  never restore twice. Prepaid orders may cancel while pending;
+  the dialog says to contact the shop for the refund (no refund
+  timing promised). Confirmed/delivering/delivered orders cannot
+  be cancelled by the customer.

@@ -46,6 +46,8 @@ export interface ProductFormInitial {
   basePrice?: string;
   category?: string;
   imageUrl?: string | null;
+  /** Extra gallery photos in display order (main photo stays separate). */
+  galleryImages?: { url: string }[];
   /** Sample listing — shows the နမူနာ badge on the shop. */
   isSample?: boolean;
   variants?: {
@@ -67,6 +69,9 @@ interface VariantRow {
   /** Per-variant photo URL (null = fall back to the product photo). */
   imageUrl: string | null;
 }
+
+/** Gallery cap — mirrors galleryImagesSchema in @/lib/product-schema. */
+const MAX_GALLERY_IMAGES = 10;
 
 const emptyRow = (): VariantRow => ({
   size: "",
@@ -139,6 +144,7 @@ export function ProductFormFields({
    * index is stored in a ref when its Upload button is clicked. */
   const variantFileInputRef = useRef<HTMLInputElement>(null);
   const variantUploadTargetRef = useRef<number | null>(null);
+  const galleryFileInputRef = useRef<HTMLInputElement>(null);
 
   // The current category stays selectable even when it is not one of
   // the four standard ones (see CATEGORY_OPTIONS above).
@@ -166,6 +172,12 @@ export function ProductFormFields({
   const [uploadingVariant, setUploadingVariant] = useState<number | null>(
     null,
   );
+  /** Extra gallery photos in display order (array order = sort_order). */
+  const [galleryImages, setGalleryImages] = useState<{ url: string }[]>(
+    () => (initial.galleryImages ?? []).map((image) => ({ url: image.url })),
+  );
+  /** True while gallery files are uploading — submit stays disabled. */
+  const [uploadingGallery, setUploadingGallery] = useState(false);
   const [variants, setVariants] = useState<VariantRow[]>(() =>
     initialRows(initial),
   );
@@ -271,17 +283,79 @@ export function ProductFormFields({
     }
   }
 
+  /**
+   * Gallery upload — several files at once through the same route +
+   * resize as the product photo. Files upload one by one and each
+   * success is appended in pick order, so a single failure doesn't
+   * lose the rest. The gallery is capped at MAX_GALLERY_IMAGES:
+   * extra picks are skipped with a clear message.
+   */
+  async function handleGallerySelect(files: FileList | null) {
+    if (!files || files.length === 0) return;
+    setError(null);
+    clearFieldError("galleryImages");
+    const picked = Array.from(files);
+    const remaining = MAX_GALLERY_IMAGES - galleryImages.length;
+    if (remaining <= 0) {
+      setError(
+        `Gallery is full — a product can have at most ${MAX_GALLERY_IMAGES} gallery photos. Remove one to add another.`,
+      );
+      return;
+    }
+    const toUpload = picked.slice(0, remaining);
+    if (picked.length > remaining) {
+      setError(
+        `Only ${remaining} more gallery photo${remaining === 1 ? "" : "s"} can be added (max ${MAX_GALLERY_IMAGES}) — the extra files were skipped.`,
+      );
+    }
+    setUploadingGallery(true);
+    try {
+      for (const file of toUpload) {
+        try {
+          const url = await uploadPhoto(file);
+          if (!url) throw new Error("Image upload failed");
+          setGalleryImages((images) => [...images, { url }]);
+        } catch (e) {
+          const message =
+            e instanceof Error ? e.message : "Image upload failed";
+          setError(message);
+          dispatch(showErrorToast(message));
+        }
+      }
+    } finally {
+      setUploadingGallery(false);
+    }
+  }
+
+  function moveGalleryImage(index: number, direction: -1 | 1) {
+    clearFieldError("galleryImages");
+    setGalleryImages((images) => {
+      const target = index + direction;
+      if (target < 0 || target >= images.length) return images;
+      const next = [...images];
+      [next[index], next[target]] = [next[target], next[index]];
+      return next;
+    });
+  }
+
+  function removeGalleryImage(index: number) {
+    clearFieldError("galleryImages");
+    setGalleryImages((images) => images.filter((_, i) => i !== index));
+  }
+
   function reset() {
     setName("");
     setDescription("");
     setBasePrice("");
     setCategory("");
     setImageUrl(null);
+    setGalleryImages([]);
     setIsSample(false);
     setVariants([emptyRow(), emptyRow()]);
     if (fileInputRef.current) fileInputRef.current.value = "";
     if (variantFileInputRef.current)
       variantFileInputRef.current.value = "";
+    if (galleryFileInputRef.current) galleryFileInputRef.current.value = "";
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -312,6 +386,7 @@ export function ProductFormFields({
       imageUrl,
       isSample,
       variants: cleanVariants,
+      galleryImages,
     });
     if (!parsed.success) {
       const errs: Record<string, string> = {};
@@ -495,6 +570,107 @@ export function ProductFormFields({
       </div>
 
       <div>
+        <span className="mb-1 block text-sm font-bold">
+          Gallery photos{" "}
+          <span className="font-normal text-muted-foreground">
+            ({galleryImages.length} / {MAX_GALLERY_IMAGES})
+          </span>
+        </span>
+        <div className="flex flex-wrap items-center gap-3">
+          <input
+            ref={galleryFileInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            multiple
+            className="hidden"
+            onChange={(e) => {
+              handleGallerySelect(e.target.files);
+              // Reset so the same files can be picked again.
+              e.target.value = "";
+            }}
+          />
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => galleryFileInputRef.current?.click()}
+            disabled={
+              uploadingGallery || galleryImages.length >= MAX_GALLERY_IMAGES
+            }
+          >
+            {uploadingGallery ? "Uploading…" : "Add gallery photos"}
+          </Button>
+          {galleryImages.length >= MAX_GALLERY_IMAGES && (
+            <span className="text-xs font-bold text-muted-foreground">
+              Gallery is full ({MAX_GALLERY_IMAGES} photos max) — remove
+              one to add another.
+            </span>
+          )}
+        </div>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Extra photos shown as thumbnails on the product page, after the
+          main photo above. JPG / PNG / WebP, up to {MAX_GALLERY_IMAGES}{" "}
+          photos — use the arrows to change their order.
+        </p>
+        {fieldErrors.galleryImages && (
+          <p className="mt-1 text-xs font-bold text-destructive">
+            {fieldErrors.galleryImages}
+          </p>
+        )}
+        {galleryImages.length > 0 && (
+          <div className="mt-3 grid grid-cols-3 gap-3 sm:grid-cols-5">
+            {galleryImages.map((image, i) => (
+              <div key={`${image.url}-${i}`}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={image.url}
+                  alt={`Gallery photo ${i + 1} preview`}
+                  className="aspect-square w-full rounded-[20px] bg-cream object-contain p-2"
+                />
+                <div className="mt-1 flex items-center justify-center gap-1">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="px-2"
+                    aria-label={`Move gallery photo ${i + 1} earlier`}
+                    disabled={uploadingGallery || i === 0}
+                    onClick={() => moveGalleryImage(i, -1)}
+                  >
+                    ←
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="px-2"
+                    aria-label={`Move gallery photo ${i + 1} later`}
+                    disabled={
+                      uploadingGallery || i === galleryImages.length - 1
+                    }
+                    onClick={() => moveGalleryImage(i, 1)}
+                  >
+                    →
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="px-2"
+                    aria-label={`Remove gallery photo ${i + 1}`}
+                    title="Remove"
+                    disabled={uploadingGallery}
+                    onClick={() => removeGalleryImage(i)}
+                  >
+                    ✕
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div>
         <label
           htmlFor={`${idPrefix}sample`}
           className="flex cursor-pointer items-center gap-3 text-sm font-bold"
@@ -654,7 +830,12 @@ export function ProductFormFields({
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
         <Button
           type="submit"
-          disabled={submitting || uploading || uploadingVariant !== null}
+          disabled={
+            submitting ||
+            uploading ||
+            uploadingVariant !== null ||
+            uploadingGallery
+          }
           className="w-full sm:w-auto"
         >
           {submitting ? busyLabel : submitLabel}

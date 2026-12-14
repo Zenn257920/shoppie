@@ -11,6 +11,14 @@ import { checkoutSchema } from "@/lib/checkout-schema";
 import { getCurrentUser } from "@/lib/auth";
 import { claimProofForOrder, releaseProofClaim } from "@/lib/proofs";
 import { notifyOrderPlaced } from "@/lib/order-emails";
+import {
+  PROMO_ERRORS,
+  claimPromoUsage,
+  findPromoByCode,
+  normalizePromoCode,
+  releasePromoUsage,
+  validatePromo,
+} from "@/lib/promo";
 
 interface CheckoutItem {
   variantId: string;
@@ -33,6 +41,16 @@ interface CheckoutItem {
  * concurrent checkouts cannot reuse one proof — see src/lib/proofs.ts.
  * Uploading a proof alone never marks anything Paid; the order is
  * created pending and only an admin confirms it.
+ *
+ * Promo codes (batch 2): the client sends only the typed code. It is
+ * validated here against the server-computed items subtotal BEFORE
+ * the proof claim (an invalid code must not burn a proof), the usage
+ * slot is claimed after the proof claim and before the batch, and
+ * both claims are released if the batch fails. The discount comes
+ * off the items subtotal only — the delivery fee is unchanged — and
+ * never exceeds the subtotal (src/lib/promo.ts). Promo failures carry
+ * `promoError: true` so the checkout page can clear its applied-code
+ * state. No code sent = behaviour exactly as before.
  */
 export async function POST(req: NextRequest) {
   let body: {
@@ -42,6 +60,7 @@ export async function POST(req: NextRequest) {
     deliveryZone?: string;
     paymentMethod?: string;
     paymentProofId?: string;
+    promoCode?: string;
     items?: CheckoutItem[];
   };
   try {
@@ -137,8 +156,10 @@ export async function POST(req: NextRequest) {
 
   // The total is computed here from DB prices + the server-side zone
   // fee — the client never sends a total, so a forged total cannot
-  // change what is charged. The fee is per order, added once.
-  let total = zone.feeKyats;
+  // change what is charged. The fee is per order, added once. The
+  // items subtotal is tracked separately: a promo discount comes off
+  // the subtotal only, never the fee.
+  let itemsSubtotal = 0;
   const lines: {
     variantId: string;
     productName: string;
@@ -172,7 +193,7 @@ export async function POST(req: NextRequest) {
       );
     }
     const price = variantPrice(product, variant);
-    total += price * item.quantity;
+    itemsSubtotal += price * item.quantity;
     lines.push({
       variantId: variant.id,
       productName: product.name,
@@ -182,6 +203,28 @@ export async function POST(req: NextRequest) {
       priceEach: price,
     });
   }
+
+  // Promo code: validated against the server subtotal BEFORE the
+  // proof claim below, so an invalid code never burns a payment
+  // proof and the order is simply not placed. The usage slot itself
+  // is claimed later (after the proof claim) — validation here only
+  // decides whether the code may be used and for how much.
+  const promoCode =
+    typeof body.promoCode === "string" ? normalizePromoCode(body.promoCode) : "";
+  let promoRow: Awaited<ReturnType<typeof findPromoByCode>> = null;
+  let discountAmount = 0;
+  if (promoCode) {
+    promoRow = await findPromoByCode(promoCode);
+    const result = validatePromo(promoRow, itemsSubtotal);
+    if (!result.ok) {
+      return NextResponse.json(
+        { error: result.error, promoError: true },
+        { status: 400 },
+      );
+    }
+    discountAmount = result.discountAmount;
+  }
+  const total = itemsSubtotal - discountAmount + zone.feeKyats;
 
   const orderId = randomUUID();
 
@@ -229,6 +272,37 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  // Claim the promo usage slot after the proof claim and before the
+  // batch: the conditional UPDATE only matches while the code is
+  // active and under its usage limit, so a race for the last slot
+  // has exactly one winner. The loser releases its proof claim and
+  // gets the usage-limit error — no order is placed at full price
+  // behind the customer's back.
+  let claimedPromo = false;
+  if (promoRow) {
+    try {
+      claimedPromo = await claimPromoUsage(promoRow.id);
+    } catch (error) {
+      if (claimedProof && proofId) {
+        await releaseProofClaim({ proofId, orderId }).catch(() => null);
+      }
+      console.error("Checkout promo claim failed", error);
+      return NextResponse.json(
+        { error: "Could not place order. Please refresh your cart and try again." },
+        { status: 409 },
+      );
+    }
+    if (!claimedPromo) {
+      if (claimedProof && proofId) {
+        await releaseProofClaim({ proofId, orderId }).catch(() => null);
+      }
+      return NextResponse.json(
+        { error: PROMO_ERRORS.usageLimit, promoError: true },
+        { status: 400 },
+      );
+    }
+  }
+
   try {
     const [created] = await db.batch([
       db.insert(orders).values({
@@ -241,6 +315,10 @@ export async function POST(req: NextRequest) {
         status: "pending",
         paymentMethod,
         paymentProofId: proofId,
+        // Snapshot of the applied code + the Ks taken off the items
+        // subtotal (null / 0 when no code was used).
+        promoCode: promoRow ? promoCode : null,
+        discountAmount,
         totalAmount: total,
       }).returning(),
       ...lines.map((line) =>
@@ -278,6 +356,8 @@ export async function POST(req: NextRequest) {
         deliveryEta: zone.eta,
         deliveryFeeKyats: zone.feeKyats,
         paymentMethod,
+        promoCode: promoRow ? promoCode : null,
+        discountAmount,
         totalAmount: total,
         lines,
       });
@@ -287,9 +367,13 @@ export async function POST(req: NextRequest) {
     // The order failed after the proof was claimed — release the
     // claim so the same proof can be used on a retry. The release
     // only matches this order id, so a successful order can never
-    // lose its proof to a late failure path.
+    // lose its proof to a late failure path. The promo usage slot
+    // goes back too, so a failed order never eats the limit.
     if (claimedProof && proofId) {
       await releaseProofClaim({ proofId, orderId }).catch(() => null);
+    }
+    if (claimedPromo && promoRow) {
+      await releasePromoUsage(promoRow.id).catch(() => null);
     }
     console.error("Checkout failed", error);
     return NextResponse.json({ error: "Could not place order. Please refresh your cart and try again." }, { status: 409 });

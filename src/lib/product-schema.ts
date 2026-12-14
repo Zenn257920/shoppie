@@ -69,6 +69,19 @@ export const productVariantSchema = z.object({
   imageUrl: imageUrlSchema,
 });
 
+/**
+ * Extra gallery photos (product_images). Order in the array is the
+ * display order — the API stores it as sort_order = index. Capped at
+ * 10 so the detail-page thumbnail row stays usable.
+ */
+export const galleryImagesSchema = z
+  .array(
+    z.object({
+      url: z.string().trim().min(1, "Gallery photo URL is required"),
+    }),
+  )
+  .max(10, "A product can have at most 10 gallery photos");
+
 export const productFormSchema = z.object({
   name: nameSchema,
   description: descriptionSchema.default(""),
@@ -81,6 +94,8 @@ export const productFormSchema = z.object({
   variants: z
     .array(productVariantSchema)
     .min(1, "Add at least one variant (size + color)"),
+  /** Extra gallery photos beyond the main photo (default: none). */
+  galleryImages: galleryImagesSchema.default([]),
 });
 
 export const productPatchSchema = z.object({
@@ -94,6 +109,9 @@ export const productPatchSchema = z.object({
     .array(productVariantSchema)
     .min(1, "Add at least one variant (size + color)")
     .optional(),
+  /** When present, replaces the whole gallery; absent = leave it
+   * unchanged (same present/absent rule as every other field here). */
+  galleryImages: galleryImagesSchema.optional(),
 });
 
 export type ProductVariantInput = z.infer<typeof productVariantSchema>;

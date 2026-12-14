@@ -43,6 +43,13 @@
       "when": 1796618245110,
       "tag": "0005_smooth_skullbuster",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797259301786,
+      "tag": "0006_batch2_gallery_promo_cancel",
+      "breakpoints": true
     }
   ]
 }

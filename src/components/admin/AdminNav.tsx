@@ -2,13 +2,20 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowLeft, LayoutDashboard, Package, ShoppingBag } from "lucide-react";
+import {
+  ArrowLeft,
+  LayoutDashboard,
+  Package,
+  ShoppingBag,
+  TicketPercent,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const NAV_ITEMS = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard, exact: true },
   { href: "/admin/products", label: "Products", icon: Package, exact: false },
   { href: "/admin/orders", label: "Orders", icon: ShoppingBag, exact: false },
+  { href: "/admin/promo-codes", label: "Promo codes", icon: TicketPercent, exact: false },
 ];
 
 /**

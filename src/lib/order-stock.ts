@@ -5,9 +5,8 @@ import type { OrderStatus } from "./constants";
 
 /**
  * Stock follows the order status — one rule, one place, so the admin
- * status change (the only place that moves an order) can never drift
- * away from it. A future customer-cancel should call changeOrderStatus
- * too instead of writing its own stock logic.
+ * status change and the customer cancel (cancelPendingOrder below)
+ * can never drift away from it.
  *
  * Stock is taken at checkout and held while the order is in one of
  * these statuses. Leaving the set for "cancelled" gives the stock
@@ -116,4 +115,74 @@ export async function changeOrderStatus(
     }
     throw error;
   }
+}
+
+/**
+ * Customer cancel (batch 2, 2026-12-14): a customer may cancel their
+ * own order only while it is still "pending" — once the shop has
+ * confirmed it, cancelling is the admin's call (changeOrderStatus).
+ *
+ * Everything happens in ONE SQL statement, so the status claim, the
+ * stock restore and the promo usage give-back can never half-apply
+ * or run twice:
+ *
+ * - `claimed` is the race guard: the UPDATE only matches while the
+ *   order is still pending AND belongs to this customer, so if an
+ *   admin confirms the order in the same moment, exactly one of the
+ *   two wins — the loser updates zero rows and restores nothing.
+ *   A second cancel (double tap, retry) likewise matches nothing,
+ *   so stock can never be given back twice.
+ * - `restored` follows the same stock rule as changeOrderStatus:
+ *   pending holds stock, leaving for cancelled gives it back.
+ *   Quantities are summed per variant first — one variant can sit
+ *   on two order lines, and a plain UPDATE ... FROM would apply
+ *   only one of them. Lines whose variant was deleted (variant_id
+ *   NULL) match nothing, same as changeOrderStatus skipping them.
+ * - `promo` hands the promo usage slot back (never below zero);
+ *   a null promo_code matches nothing, as does a code the admin
+ *   has since deleted.
+ *
+ * Postgres runs data-modifying CTEs exactly once even when the main
+ * query only reads `claimed`, so all three parts always execute —
+ * and because it is a single statement, they commit or fail as one.
+ *
+ * Returns true when this call claimed (cancelled) the order, false
+ * when it was not pending, not the customer's, or did not exist —
+ * the caller cannot tell those apart, which is deliberate.
+ */
+export async function cancelPendingOrder(
+  orderId: string,
+  userId: string,
+): Promise<boolean> {
+  const result = await db.execute<{ id: string }>(sql`
+    WITH claimed AS (
+      UPDATE orders
+      SET status = 'cancelled', updated_at = now()
+      WHERE id = ${orderId}
+        AND user_id = ${userId}
+        AND status = 'pending'
+      RETURNING id, promo_code
+    ),
+    restored AS (
+      UPDATE variants v
+      SET stock = v.stock + oi.quantity
+      FROM (
+        SELECT variant_id, sum(quantity) AS quantity
+        FROM order_items
+        WHERE order_id = (SELECT id FROM claimed)
+          AND variant_id IS NOT NULL
+        GROUP BY variant_id
+      ) oi
+      WHERE v.id = oi.variant_id
+      RETURNING v.id
+    ),
+    promo AS (
+      UPDATE promo_codes
+      SET used_count = greatest(used_count - 1, 0)
+      WHERE code = (SELECT promo_code FROM claimed)
+      RETURNING id
+    )
+    SELECT id FROM claimed
+  `);
+  return result.rows.length > 0;
 }

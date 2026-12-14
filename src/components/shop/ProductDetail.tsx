@@ -28,23 +28,51 @@ import { Button } from "@/components/ui/button";
  * caption say it is a sample photo, not that colour's own picture
  * (DESIGN.md §17). With no colour picked yet, the product photo shows
  * as-is, no badge.
+ *
+ * Gallery: when the product has extra photos, a thumbnail row (main
+ * photo first, then gallery photos, deduped) sits under the main
+ * image. Tapping a thumbnail overrides the main image until the
+ * variant selection changes, which clears the override and returns
+ * to the variant-photo rule above. The sample badge/caption only
+ * show in that fallback case — never for a manually picked
+ * thumbnail. No gallery = exactly the single-image rendering.
  */
 export function ProductDetail({ product }: { product: ProductWithVariants }) {
   const dispatch = useDispatch();
   const [selectedVariant, setSelectedVariant] = useState<VariantRow | null>(
     null,
   );
+  /** Thumbnail the customer tapped — overrides the main image until
+   * the variant selection changes (see handleSelectionChange). */
+  const [manualImage, setManualImage] = useState<string | null>(null);
   const handleSelectionChange = useCallback(
     (variant: VariantRow | null) => {
       setSelectedVariant(variant);
+      // A new variant pick takes over the main image again.
+      setManualImage(null);
     },
     [],
   );
 
-  const displayImage = selectedVariant?.imageUrl ?? product.imageUrl;
+  // Thumbnail list: main photo first, then gallery photos, deduped.
+  const thumbnailImages = [
+    ...new Set(
+      [
+        product.imageUrl,
+        // ?? [] guards a stale cached product from before the gallery
+        // existed (unstable_cache entry without the field).
+        ...(product.galleryImages ?? []).map((image) => image.url),
+      ].filter((url): url is string => !!url),
+    ),
+  ];
+
+  const displayImage =
+    manualImage ?? selectedVariant?.imageUrl ?? product.imageUrl;
   // A colour is picked but that variant has no photo of its own — what
-  // shows is a fallback, so say so clearly.
-  const showingSample = !!selectedVariant && !selectedVariant.imageUrl;
+  // shows is a fallback, so say so clearly. A manually picked
+  // thumbnail is the customer's own choice, never labelled sample.
+  const showingSample =
+    !manualImage && !!selectedVariant && !selectedVariant.imageUrl;
 
   const price =
     product.minPrice === product.maxPrice
@@ -92,7 +120,7 @@ export function ProductDetail({ product }: { product: ProductWithVariants }) {
             <img
               src={displayImage}
               alt={
-                selectedVariant
+                !manualImage && selectedVariant
                   ? `${product.name} (${selectedVariant.color})`
                   : product.name
               }
@@ -105,6 +133,38 @@ export function ProductDetail({ product }: { product: ProductWithVariants }) {
             <Badge className="absolute left-3 top-3">နမူနာ ပုံ</Badge>
           )}
         </div>
+        {thumbnailImages.length > 1 && (
+          <div
+            className="mt-3 flex gap-2 overflow-x-auto pb-1"
+            role="group"
+            aria-label={`${product.name} photos`}
+          >
+            {thumbnailImages.map((url, index) => {
+              const isActive = displayImage === url;
+              return (
+                <button
+                  key={url}
+                  type="button"
+                  onClick={() => setManualImage(url)}
+                  aria-label={`Show photo ${index + 1} of ${thumbnailImages.length} for ${product.name}`}
+                  aria-pressed={isActive}
+                  className={`h-16 w-16 shrink-0 overflow-hidden rounded border-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-20 sm:w-20 ${productPastel(product.category, 0)} ${
+                    isActive
+                      ? "border-ink"
+                      : "border-line hover:border-ink/50"
+                  }`}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={url}
+                    alt=""
+                    className="h-full w-full object-contain p-[10%]"
+                  />
+                </button>
+              );
+            })}
+          </div>
+        )}
         {showingSample && (
           <p className="mt-2 text-sm text-muted-foreground">
             ဒီပုံက နမူနာပါ — {selectedVariant?.color} အရောင်ရဲ့ ပုံအစစ်

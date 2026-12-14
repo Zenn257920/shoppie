@@ -1,10 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useDispatch, useSelector } from "react-redux";
-import { RotateCcw } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { RotateCcw, X } from "lucide-react";
 import {
   type ColumnDef,
   type FilterFn,
@@ -58,7 +60,14 @@ export default function OrdersPage() {
   // Current catalogue for reorder stock checks — refetched on every
   // reorder tap, so the cap below uses live stock, not a stale list.
   const { refetch: refetchProducts } = useProducts();
+  const queryClient = useQueryClient();
   const [reorderingId, setReorderingId] = useState<string | null>(null);
+  // Order waiting on the cancel confirmation dialog (null = closed),
+  // and whether the cancel request is in flight.
+  const [cancelTarget, setCancelTarget] = useState<OrderWithItems | null>(
+    null,
+  );
+  const [cancelling, setCancelling] = useState(false);
 
   useEffect(() => {
     if (!isPending && !session?.user) router.push("/login?next=/orders");
@@ -177,6 +186,63 @@ export default function OrdersPage() {
     [cartItems, dispatch, refetchProducts, reorderingId, router],
   );
 
+  /**
+   * Cancel (batch 2): only pending orders show the button, and the
+   * server re-checks — its WHERE status = 'pending' claim is the
+   * race guard if the shop confirms in the same moment. A server
+   * refusal (409 already confirmed) closes the dialog and refreshes
+   * the list so the new status shows; a network failure keeps the
+   * dialog open so the customer can retry.
+   */
+  const handleCancel = useCallback(async () => {
+    if (!cancelTarget || cancelling) return;
+    setCancelling(true);
+    try {
+      const res = await fetch(`/api/orders/${cancelTarget.id}/cancel`, {
+        method: "POST",
+      });
+      const json = (await res.json().catch(() => null)) as {
+        error?: string;
+      } | null;
+      setCancelTarget(null);
+      void queryClient.invalidateQueries({ queryKey: ["my-orders"] });
+      if (!res.ok) {
+        dispatch(
+          showErrorToast(
+            json?.error ??
+              "အော်ဒါ ဖျက်သိမ်းခြင်း မအောင်မြင်ပါ။ ထပ်ကြိုးစားပေးပါ။",
+          ),
+        );
+        return;
+      }
+      dispatch(showToast("အော်ဒါ ဖျက်သိမ်းပြီးပါပြီ။"));
+    } catch {
+      dispatch(
+        showErrorToast(
+          "အော်ဒါ ဖျက်သိမ်းခြင်း မအောင်မြင်ပါ။ ထပ်ကြိုးစားပေးပါ။",
+        ),
+      );
+    } finally {
+      setCancelling(false);
+    }
+  }, [cancelTarget, cancelling, dispatch, queryClient]);
+
+  // Cancel dialog: Esc closes it (never mid-request), and the page
+  // behind it does not scroll — same pattern as QuickAddModal.
+  useEffect(() => {
+    if (!cancelTarget) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !cancelling) setCancelTarget(null);
+    };
+    window.addEventListener("keydown", onKey);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [cancelTarget, cancelling]);
+
   const columns = useMemo<ColumnDef<OrderWithItems, unknown>[]>(
     () => [
       {
@@ -223,12 +289,17 @@ export default function OrdersPage() {
         cell: ({ row }) => <OrderStatusBadge status={row.original.status} />,
       },
       {
-        id: "reorder",
+        id: "actions",
         header: "",
         enableSorting: false,
         // Action column: never in the Columns show/hide menu.
         enableHiding: false,
-        cell: ({ row }) => reorderButton(row.original),
+        cell: ({ row }) => (
+          <div className="flex flex-wrap gap-2">
+            {reorderButton(row.original)}
+            {cancelButton(row.original)}
+          </div>
+        ),
       },
     ],
     // reorderButton reads reorderingId + handleReorder, so the column
@@ -279,6 +350,40 @@ export default function OrdersPage() {
     );
   }
 
+  /** Cancel is offered only while the order is pending — once the
+   * shop confirms it, cancelling is the admin's call. Opens the
+   * Burmese confirmation dialog; nothing is sent yet. */
+  function cancelButton(order: OrderWithItems) {
+    if (order.status !== "pending") return null;
+    return (
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        aria-label={`Cancel order ${order.id.slice(0, 8)}`}
+        onClick={() => setCancelTarget(order)}
+        className="border-[1.5px] border-ink text-destructive"
+      >
+        <X />
+        Cancel
+      </Button>
+    );
+  }
+
+  /** Promo discount line (batch 2), shown only when a code actually
+   * took money off — the total already includes it. */
+  function promoLine(order: OrderWithItems) {
+    if (order.discountAmount <= 0) return null;
+    return (
+      <p className="text-sm">
+        <span className="font-bold">Promo{order.promoCode ? ` ${order.promoCode}` : ""}: </span>
+        <span className="font-display font-bold text-brand">
+          −{formatKs(order.discountAmount)}
+        </span>
+      </p>
+    );
+  }
+
   function itemLines(order: OrderWithItems) {
     return (
       <ul className="space-y-1 text-sm">
@@ -303,6 +408,7 @@ export default function OrdersPage() {
           <span className="font-bold">Payment: </span>
           {order.paymentMethod}
         </p>
+        {promoLine(order)}
         <p className="break-all text-muted-foreground">
           Order {order.id}
         </p>
@@ -325,8 +431,10 @@ export default function OrdersPage() {
           {o.deliveryAddress}
         </p>
         <div className="mt-2">{itemLines(o)}</div>
+        {o.discountAmount > 0 && <div className="mt-1">{promoLine(o)}</div>}
         <div className="mt-3 flex flex-wrap gap-2">
           {reorderButton(o)}
+          {cancelButton(o)}
           <Button
             type="button"
             variant="secondary"
@@ -343,6 +451,74 @@ export default function OrdersPage() {
           </div>
         )}
       </div>
+    );
+  }
+
+  /**
+   * Cancel confirmation, in Burmese — this is the money moment, so
+   * it must be understood, not skimmed. Prepaid orders get the
+   * manual-refund note with the shop contact (DESIGN.md §22 footer);
+   * no refund timing is promised. Portal to document.body like
+   * QuickAddModal: <main>'s entrance transform would otherwise
+   * become the containing block for position:fixed.
+   */
+  function cancelDialog() {
+    if (!cancelTarget) return null;
+    const order = cancelTarget;
+    const prepaid =
+      order.paymentMethod === "kbzpay" || order.paymentMethod === "wavepay";
+    const close = () => {
+      if (!cancelling) setCancelTarget(null);
+    };
+    return createPortal(
+      <div
+        className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50 p-4 sm:items-center"
+        role="alertdialog"
+        aria-modal="true"
+        aria-label="အော်ဒါ ဖျက်သိမ်းရန် အတည်ပြုပါ"
+        onClick={close}
+      >
+        <div
+          className="quick-add-enter w-full max-w-md rounded bg-surface p-5 shadow-xl"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <h2 className="font-sans text-lg font-extrabold">
+            အော်ဒါ ဖျက်သိမ်းမလား?
+          </h2>
+          <p className="mt-2 text-sm text-ink-soft">
+            အော်ဒါ #{order.id.slice(0, 8)} (စုစုပေါင်း{" "}
+            {formatKs(order.totalAmount)}) ကို ဖျက်သိမ်းမှာ
+            သေချာပါသလား?
+          </p>
+          {prepaid && (
+            <p className="mt-2 text-sm text-ink-soft">
+              ဒီအော်ဒါသည် ငွေကြိုလွှဲထားပြီးသား ဖြစ်ပါသည်။
+              ငွေပြန်အမ်းရန် ဆိုင်ကို ဆက်သွယ်ပေးပါ — 09-666500045 ·
+              kkaunghtetzanthar@gmail.com
+            </p>
+          )}
+          <div className="mt-5 flex flex-wrap justify-end gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={cancelling}
+              onClick={close}
+              className="border-[1.5px] border-ink"
+            >
+              မဖျက်တော့ပါ
+            </Button>
+            <Button
+              type="button"
+              disabled={cancelling}
+              onClick={() => void handleCancel()}
+              className="bg-destructive text-white hover:bg-destructive"
+            >
+              {cancelling ? "ဖျက်သိမ်းနေပါသည်…" : "ဖျက်သိမ်းမည်"}
+            </Button>
+          </div>
+        </div>
+      </div>,
+      document.body,
     );
   }
 
@@ -387,6 +563,7 @@ export default function OrdersPage() {
           renderMobileCard={mobileCard}
         />
       )}
+      {cancelDialog()}
     </div>
   );
 }
