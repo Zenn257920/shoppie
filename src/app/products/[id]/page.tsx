@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { getCachedProduct } from "@/lib/shop-cache";
-import { ProductDetail } from "@/components/shop/ProductDetail";
-import { SHOP_NAME } from "@/lib/constants";
-import { formatKs } from "@/lib/utils";
+import { getCachedProduct, getCachedProducts } from "@/lib/shop-cache";
+import { ProductDetail, RelatedProducts } from "@/components/shop/ProductDetail";
+import { SHOP_NAME, SHOP_URL } from "@/lib/constants";
+import { formatKs, type ProductWithVariants } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -64,6 +64,72 @@ export async function generateMetadata({
   };
 }
 
+/** How many related products the detail page shows at most. */
+const RELATED_LIMIT = 4;
+
+/**
+ * Related products for the detail page: same category first, then the
+ * rest of the catalogue, the current product always excluded (the
+ * newest-first order from getCachedProducts is kept inside each
+ * group). A failure here only hides the section — the product itself
+ * already loaded, so the page must still render.
+ */
+async function getRelatedProducts(
+  product: ProductWithVariants,
+): Promise<ProductWithVariants[]> {
+  let all: ProductWithVariants[];
+  try {
+    all = await getCachedProducts();
+  } catch {
+    return [];
+  }
+  const others = all.filter((p) => p.id !== product.id);
+  const sameCategory = others.filter((p) => p.category === product.category);
+  const rest = others.filter((p) => p.category !== product.category);
+  return [...sameCategory, ...rest].slice(0, RELATED_LIMIT);
+}
+
+/**
+ * schema.org Product structured data for search engines, built from
+ * the real product row only — no ratings or reviews (the shop has
+ * none, and inventing them is exactly what this must not do). The
+ * price is the lowest variant price in MMK; availability follows the
+ * total variant stock.
+ */
+function productJsonLd(product: ProductWithVariants): string {
+  const url = `${SHOP_URL}/products/${product.id}`;
+  // Product photos are absolute Blob URLs in production; the local
+  // dev fallback is a root-relative path, which structured data
+  // cannot use as-is.
+  const image = product.imageUrl
+    ? product.imageUrl.startsWith("http")
+      ? product.imageUrl
+      : `${SHOP_URL}${product.imageUrl}`
+    : null;
+  const description = product.description.trim();
+  const data = {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: product.name,
+    ...(description ? { description } : {}),
+    ...(image ? { image: [image] } : {}),
+    category: product.category,
+    offers: {
+      "@type": "Offer",
+      url,
+      priceCurrency: "MMK",
+      price: product.minPrice,
+      availability:
+        product.totalStock > 0
+          ? "https://schema.org/InStock"
+          : "https://schema.org/OutOfStock",
+    },
+  };
+  // Escape "<" so a product name/description containing "</script>"
+  // can never break out of the script tag.
+  return JSON.stringify(data).replace(/</g, "\\u003c");
+}
+
 // Public: guests can view product detail without an account
 // (buying still needs one — see VariantPicker).
 export default async function ProductPage({
@@ -75,5 +141,16 @@ export default async function ProductPage({
   const product = await getCachedProduct(id);
   if (!product) notFound();
 
-  return <ProductDetail product={product} />;
+  const related = await getRelatedProducts(product);
+
+  return (
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: productJsonLd(product) }}
+      />
+      <ProductDetail product={product} />
+      <RelatedProducts products={related} />
+    </>
+  );
 }

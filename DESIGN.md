@@ -622,9 +622,10 @@ and the prepaid explainer on checkout when KBZPay / WavePay is picked
   price, an "Edit cart" link to `/cart`, the zone selector, and the
   Items / Delivery / Total lines. It reads the live Redux cart, so a
   cart edit + return updates the summary and total automatically.
-  Checkout has NO draft mechanism — name/phone re-prefill from the
-  session on remount, nothing else is preserved; do not assume one
-  exists.
+  Checkout form draft (added 2026-12-14): name/phone/address/payment
+  method persist to localStorage (`shoppie:checkout-draft:v1`) as typed
+  and restore on return; cleared after a successful order. The zone
+  already persisted via the cart slice. Proof files are never stored.
 - **Size guide — REMOVED at Kaung's request (2026-12-05).** It used to sit
   next to the Size label on product detail, but Kaung asked for it to be
   taken off. The component file (`src/components/shop/SizeGuide.tsx`) is
@@ -678,7 +679,7 @@ and the prepaid explainer on checkout when KBZPay / WavePay is picked
   new route for the rest. Moving them is a separate, planned job —
   see `docs/proof-migration-plan.md` (plan only, nothing deleted).
 
-## 21. Security headers (added 2026-12-07 — Phase 3, NOT pushed yet)
+## 21. Security headers (added 2026-12-07 — Phase 3, shipped 2026-12-14)
 
 - **Where:** `next.config.ts` only — `async headers()` on `/:path*`
   plus `poweredByHeader: false` (removes the exposed
@@ -696,8 +697,12 @@ and the prepaid explainer on checkout when KBZPay / WavePay is picked
   (`https://*.public.blob.vercel-storage.com` — product photos;
   proofs are same-origin via `/api/proofs/[id]`); `font-src 'self'`
   (next/font self-hosts, no Google Fonts fetch at runtime);
-  `connect-src 'self'`; `frame-ancestors 'none'`; `form-action 'self'`;
-  `base-uri 'self'`.
+  `connect-src 'self'` + `https://vitals.vercel-insights.com`
+  (Vercel Analytics; its script host
+  `https://va.vercel-scripts.com` is in `script-src`); `img-src`
+  also allows `blob:` (admin upload previews via object URLs);
+  `worker-src 'self'` + `manifest-src 'self'` (PWA, §23);
+  `frame-ancestors 'none'`; `form-action 'self'`; `base-uri 'self'`.
 - **Before enforcing:** test on a Vercel preview deploy — product
   images, login, checkout, admin proof view — and watch the browser
   console for CSP violations. Only then move the same policy from
@@ -846,3 +851,41 @@ shop deliberately differs from the demo.
   toasts (white pill, 2.5s), order status colours, delivery zones,
   private proofs, forgot password. Admin keeps its 20px cards and
   Baloo 2 headings (its pages set `font-display` explicitly).
+
+## 23. Enhancement batch 1 (added 2026-12-14 — Kaung: "အကုန်လုပ်")
+
+- **Perf:** `useProducts`/`useProduct` staleTime 60s. Home stays
+  `force-dynamic` — it reads `?category=` searchParams (footer links),
+  which opts out of ISR; product data already has the 3-min
+  `unstable_cache`, so no per-request Neon hit. ISR becomes safe only
+  if the category read moves client-side.
+- **Checkout:** all validation messages in Burmese (schema + page
+  fallbacks; server API error strings still English). Address draft
+  per §19.
+- **Admin:** photo uploads resize client-side before upload (longest
+  side ≤1600px, JPEG q0.85; transparent PNG stays PNG; small files
+  untouched; 5 MB server limit unchanged). Low-stock badges
+  (variant stock ≤3, sold out at 0) in admin products; dashboard
+  "Proofs to verify" card = pending KBZPay/WavePay orders with a proof
+  attached (no verified flag exists — pending IS unverified).
+- **Product detail:** related products (same category first, max 4,
+  ProductCard reuse, hidden when none), Share button
+  (navigator.share → copy-link fallback + toast), Product JSON-LD
+  (real data only, priceCurrency MMK, no ratings).
+- **My Orders:** Reorder button — re-adds items at current prices,
+  capped at current stock (cart contents counted), skips
+  deleted/out-of-stock variants, toast summarises added/capped/skipped,
+  navigates to /cart when at least one item was added.
+- **Analytics:** `@vercel/analytics` in root layout (must also be
+  enabled in the Vercel dashboard to collect data).
+- **PWA:** manifest (`src/app/manifest.ts`, standalone, paper theme),
+  icons generated at runtime (`/icons/[size]` via next/og — snapshot
+  push is text-only, no binary icons; "shop / pie." wordmark, ink +
+  orange dot on paper; 48/180/192/512/maskable-512), metadata icons
+  override the legacy `src/app/favicon.ico` (still on remote, deletion
+  needs GitHub web). Service worker (`public/sw.js`, production only)
+  cache-first ONLY for `/_next/static/*`, `/icons/*`, manifest, logo;
+  HTML/API/auth/checkout/orders/admin never intercepted — no personal
+  data in caches, no offline shop promises.
+- **Security headers:** Phase 3 shipped with this batch (§21), CSP
+  still Report-Only.

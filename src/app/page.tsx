@@ -11,7 +11,14 @@ import {
   YANGON_CITY_TOWNSHIPS,
 } from "@/lib/delivery-zones";
 
-// Live data on every request — no stale product list / stock.
+// force-dynamic stays (checked 2026-12-14, Batch 1): this page reads
+// searchParams (?category=… from the footer links) per request, which
+// opts the route out of static/ISR rendering — `revalidate` here would
+// not cache per-category HTML and the initial filter would be lost.
+// Product data itself is already cached for 3 minutes server-side
+// (getCachedProducts in src/lib/shop-cache.ts), so the per-request
+// render does not hit the database every time. ISR becomes safe only
+// if the category moves client-side (useSearchParams in ShopHome).
 // The storefront is public: guests can browse without an account
 // (buying still needs one — see VariantPicker / checkout).
 export const dynamic = "force-dynamic";

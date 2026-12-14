@@ -1,8 +1,10 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Baloo_2, Nunito, Noto_Sans_Myanmar, Playfair_Display } from "next/font/google";
+import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 import { Providers } from "@/store/Providers";
 import { AuthGate } from "@/components/shop/AuthGate";
+import { ServiceWorkerRegister } from "@/components/shop/ServiceWorkerRegister";
 import { SHOP_NAME, SHOP_URL } from "@/lib/constants";
 
 const baloo = Baloo_2({
@@ -39,6 +41,16 @@ export const metadata: Metadata = {
     template: `%s | ${SHOP_NAME}`,
   },
   description: SITE_DESCRIPTION,
+  // Icons are generated at runtime (src/app/icons/[size]/route.tsx) —
+  // no binary icon files in the repo. These explicit links override
+  // the legacy src/app/favicon.ico in the document head.
+  icons: {
+    icon: [
+      { url: "/icons/48", sizes: "48x48", type: "image/png" },
+      { url: "/icons/192", sizes: "192x192", type: "image/png" },
+    ],
+    apple: [{ url: "/icons/180", sizes: "180x180", type: "image/png" }],
+  },
   // Share previews (Facebook / Messenger are the main traffic route):
   // product pages override title/description/image via
   // generateMetadata in src/app/products/[id]/page.tsx.
@@ -59,6 +71,12 @@ export const metadata: Metadata = {
   },
 };
 
+// Browser chrome / installed-app colour = paper (DESIGN.md §22),
+// matching the manifest theme_color.
+export const viewport: Viewport = {
+  themeColor: "#F4F3F0",
+};
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -72,6 +90,8 @@ export default function RootLayout({
         <Providers>
           <AuthGate>{children}</AuthGate>
         </Providers>
+        <Analytics />
+        <ServiceWorkerRegister />
       </body>
     </html>
   );

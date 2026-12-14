@@ -19,6 +19,52 @@ import {
 } from "@/components/ui/data-table";
 import { EditProductForm } from "./EditProductForm";
 
+/** A variant at or below this stock is flagged low (0 = sold out). */
+const LOW_STOCK_THRESHOLD = 3;
+
+/**
+ * Stock warning badge for one variant (Batch 1, item 6a): sold out at
+ * 0, low stock at 1–3, nothing above that. Brand orange for low,
+ * strawberry/destructive for sold out — design tokens only.
+ */
+function variantStockBadge(stock: number) {
+  if (stock === 0) {
+    return (
+      <Badge className="bg-strawberry text-destructive">Sold out</Badge>
+    );
+  }
+  if (stock <= LOW_STOCK_THRESHOLD) {
+    return (
+      <Badge className="bg-brand-soft text-brand-deep">Low stock</Badge>
+    );
+  }
+  return null;
+}
+
+/**
+ * Product-level stock warning for the list row / mobile card, so a
+ * low variant is visible without expanding the row: "Sold out" when
+ * the whole product is out, otherwise how many variants are low
+ * (sold-out variants count as low here; the expanded lines show the
+ * per-variant detail).
+ */
+function productStockBadge(product: ProductWithVariants) {
+  if (product.totalStock === 0) {
+    return (
+      <Badge className="bg-strawberry text-destructive">Sold out</Badge>
+    );
+  }
+  const lowCount = product.variants.filter(
+    (v) => v.stock <= LOW_STOCK_THRESHOLD,
+  ).length;
+  if (lowCount === 0) return null;
+  return (
+    <Badge className="bg-brand-soft text-brand-deep">
+      {lowCount} low stock
+    </Badge>
+  );
+}
+
 /** Global search: product name, category, variant size / colour. */
 const productFilterFn: FilterFn<ProductWithVariants> = (
   row,
@@ -200,7 +246,10 @@ export function AdminProductList({
         header: sortableHeader<ProductWithVariants>("Stock"),
         meta: { align: "right" },
         cell: ({ row }) => (
-          <span className="font-bold">{row.original.totalStock}</span>
+          <span className="flex flex-col items-end gap-1">
+            <span className="font-bold">{row.original.totalStock}</span>
+            {productStockBadge(row.original)}
+          </span>
         ),
       },
       {
@@ -239,9 +288,12 @@ export function AdminProductList({
     return (
       <ul className="space-y-1 text-sm text-muted-foreground">
         {product.variants.map((v) => (
-          <li key={v.id}>
-            {v.size} · {v.color} — {formatKs(variantPrice(product, v))} ·
-            stock {v.stock}
+          <li key={v.id} className="flex flex-wrap items-center gap-2">
+            <span>
+              {v.size} · {v.color} — {formatKs(variantPrice(product, v))} ·
+              stock {v.stock}
+            </span>
+            {variantStockBadge(v.stock)}
           </li>
         ))}
       </ul>
@@ -261,9 +313,12 @@ export function AdminProductList({
               </span>
             )}
           </p>
-          <p className="shrink-0 text-sm text-muted-foreground">
-            {p.totalStock} in stock
-          </p>
+          <div className="flex shrink-0 flex-col items-end gap-1">
+            <p className="text-sm text-muted-foreground">
+              {p.totalStock} in stock
+            </p>
+            {productStockBadge(p)}
+          </div>
         </div>
         <div className="mt-2">{variantLines(p)}</div>
         <div className="mt-3 flex flex-wrap items-center gap-2">

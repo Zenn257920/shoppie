@@ -1,18 +1,23 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useDispatch, useSelector } from "react-redux";
+import { RotateCcw } from "lucide-react";
 import {
   type ColumnDef,
   type FilterFn,
   type Row,
 } from "@tanstack/react-table";
 import { ORDER_STATUS_LABELS, type OrderStatus } from "@/lib/constants";
-import { formatKs } from "@/lib/utils";
+import { formatKs, variantPrice } from "@/lib/utils";
 import type { OrderWithItems } from "@/lib/types";
 import { useSession } from "@/lib/auth-client";
 import { useMyOrders } from "@/hooks/useOrders";
+import { useProducts } from "@/hooks/useProducts";
+import { addToCart, selectCartItems } from "@/store/cartSlice";
+import { showErrorToast, showToast } from "@/store/uiSlice";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -46,12 +51,131 @@ const myOrdersFilterFn: FilterFn<OrderWithItems> = (row, _columnId, query) => {
  * mobile too. */
 export default function OrdersPage() {
   const router = useRouter();
+  const dispatch = useDispatch();
+  const cartItems = useSelector(selectCartItems);
   const { data: session, isPending } = useSession();
   const { data: orders, isLoading, error } = useMyOrders();
+  // Current catalogue for reorder stock checks — refetched on every
+  // reorder tap, so the cap below uses live stock, not a stale list.
+  const { refetch: refetchProducts } = useProducts();
+  const [reorderingId, setReorderingId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isPending && !session?.user) router.push("/login?next=/orders");
   }, [isPending, session, router]);
+
+  /**
+   * Reorder: add this order's items back to the cart at today's
+   * prices. Each line is checked against the CURRENT catalogue —
+   * a variant that no longer exists (deleted, so its order line's
+   * variantId is null or unknown) or is out of stock is skipped,
+   * and the quantity is capped so the cart never holds more of a
+   * variant than its available stock (what is already in the cart
+   * counts towards the cap). The toast summarises added / capped /
+   * skipped; when at least one item landed, go to the cart so the
+   * customer can check out — when nothing could be added, stay here.
+   */
+  const handleReorder = useCallback(
+    async (order: OrderWithItems) => {
+      if (reorderingId) return;
+      setReorderingId(order.id);
+      try {
+        const { data: products, error: productsError } =
+          await refetchProducts();
+        if (productsError || !products) {
+          dispatch(
+            showErrorToast("Could not check current stock — please try again"),
+          );
+          return;
+        }
+
+        // One entry per variant (an order could in principle hold the
+        // same variant on two lines), quantities summed.
+        const wanted = new Map<string, number>();
+        // Toast counts are units throughout: added / capped shortfall
+        // / skipped, so the three numbers add up to the order's units.
+        let skipped = 0;
+        for (const item of order.items) {
+          if (!item.variantId) {
+            skipped += item.quantity;
+            continue;
+          }
+          wanted.set(
+            item.variantId,
+            (wanted.get(item.variantId) ?? 0) + item.quantity,
+          );
+        }
+
+        let addedUnits = 0;
+        let capped = 0;
+        for (const [variantId, quantity] of wanted) {
+          const product = products.find((p) =>
+            p.variants.some((v) => v.id === variantId),
+          );
+          const variant = product?.variants.find((v) => v.id === variantId);
+          if (!product || !variant || variant.stock <= 0) {
+            skipped += quantity;
+            continue;
+          }
+          const alreadyInCart =
+            cartItems.find((i) => i.variantId === variantId)?.quantity ?? 0;
+          const addable = Math.min(
+            quantity,
+            variant.stock - alreadyInCart,
+          );
+          if (addable <= 0) {
+            // The cart already holds every unit in stock — that is
+            // the cap biting, not an unavailable item.
+            capped += quantity;
+            continue;
+          }
+          if (addable < quantity) capped += quantity - addable;
+          dispatch(
+            addToCart({
+              variantId: variant.id,
+              productId: product.id,
+              productName: product.name,
+              size: variant.size,
+              color: variant.color,
+              price: variantPrice(product, variant),
+              imageUrl: variant.imageUrl ?? product.imageUrl,
+              quantity: addable,
+            }),
+          );
+          addedUnits += addable;
+        }
+
+        if (addedUnits === 0) {
+          dispatch(
+            showErrorToast(
+              skipped === 0 && capped > 0
+                ? "Your cart already holds all available stock for these items"
+                : "Nothing could be added — these items are out of stock or no longer available",
+            ),
+          );
+          return;
+        }
+        const parts = [
+          `${addedUnits} item${addedUnits === 1 ? "" : "s"} added to cart`,
+        ];
+        if (capped > 0) {
+          parts.push(
+            `${capped} item${capped === 1 ? "" : "s"} capped at available stock`,
+          );
+        }
+        if (skipped > 0) {
+          parts.push(
+            `${skipped} item${skipped === 1 ? "" : "s"} unavailable and skipped`,
+          );
+        }
+        dispatch(showToast(parts.join(" · ")));
+        router.push("/cart");
+      } finally {
+        setReorderingId(null);
+      }
+    },
+    [cartItems, dispatch, refetchProducts, reorderingId, router],
+  );
 
   const columns = useMemo<ColumnDef<OrderWithItems, unknown>[]>(
     () => [
@@ -98,8 +222,19 @@ export default function OrdersPage() {
         enableSorting: false,
         cell: ({ row }) => <OrderStatusBadge status={row.original.status} />,
       },
+      {
+        id: "reorder",
+        header: "",
+        enableSorting: false,
+        // Action column: never in the Columns show/hide menu.
+        enableHiding: false,
+        cell: ({ row }) => reorderButton(row.original),
+      },
     ],
-    [],
+    // reorderButton reads reorderingId + handleReorder, so the column
+    // definitions must refresh when either changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [handleReorder, reorderingId],
   );
 
   // While the session loads — or for a guest on the way to /login —
@@ -123,6 +258,24 @@ export default function OrdersPage() {
           ))}
         </ul>
       </div>
+    );
+  }
+
+  function reorderButton(order: OrderWithItems) {
+    const busy = reorderingId === order.id;
+    return (
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        disabled={reorderingId !== null}
+        aria-label={`Reorder order ${order.id.slice(0, 8)}`}
+        onClick={() => void handleReorder(order)}
+        className="border-[1.5px] border-ink"
+      >
+        <RotateCcw />
+        {busy ? "Adding…" : "Reorder"}
+      </Button>
     );
   }
 
@@ -172,7 +325,8 @@ export default function OrdersPage() {
           {o.deliveryAddress}
         </p>
         <div className="mt-2">{itemLines(o)}</div>
-        <div className="mt-3">
+        <div className="mt-3 flex flex-wrap gap-2">
+          {reorderButton(o)}
           <Button
             type="button"
             variant="secondary"

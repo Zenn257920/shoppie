@@ -13,9 +13,15 @@ async function fetchProduct(id: string): Promise<ProductWithVariants> {
   return res.json();
 }
 
-/** All products + variants (server state — TanStack Query, not Redux). */
+/** All products + variants (server state — TanStack Query, not Redux).
+ * staleTime 60s: navigating back / refocusing the window within a
+ * minute reuses the cache instead of refetching /api/products. */
 export function useProducts() {
-  return useQuery({ queryKey: ["products"], queryFn: fetchProducts });
+  return useQuery({
+    queryKey: ["products"],
+    queryFn: fetchProducts,
+    staleTime: 60_000,
+  });
 }
 
 /** One product + its variants. */
@@ -24,5 +30,6 @@ export function useProduct(id: string) {
     queryKey: ["products", id],
     queryFn: () => fetchProduct(id),
     enabled: id.length > 0,
+    staleTime: 60_000,
   });
 }

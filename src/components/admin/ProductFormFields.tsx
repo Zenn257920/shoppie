@@ -18,6 +18,7 @@ import {
   type ProductFormInput as ProductFormValues,
   type ProductVariantInput,
 } from "@/lib/product-schema";
+import { resizeImageForUpload } from "@/lib/image-resize";
 
 /**
  * Shared product form fields for the admin add + edit forms. One editor
@@ -209,20 +210,33 @@ export function ProductFormFields({
     );
   }
 
+  /**
+   * Upload one photo (product or variant) and return its URL. Large
+   * photos are resized/compressed in the browser first (longest side
+   * ≤1600px, JPEG q0.85; transparent PNGs stay PNG — see
+   * src/lib/image-resize.ts), so a big phone photo fits the server's
+   * unchanged 5 MB limit instead of failing. Throws with the server's
+   * error message on failure.
+   */
+  async function uploadPhoto(file: File): Promise<string | null> {
+    const toUpload = await resizeImageForUpload(file);
+    const form = new FormData();
+    form.append("file", toUpload);
+    const res = await fetch("/api/admin/upload-image", {
+      method: "POST",
+      body: form,
+    });
+    const data = (await res.json()) as { url?: string; error?: string };
+    if (!res.ok) throw new Error(data.error ?? "Image upload failed");
+    return data.url ?? null;
+  }
+
   async function handleImageSelect(file: File | undefined) {
     if (!file) return;
     setError(null);
     setUploading(true);
     try {
-      const form = new FormData();
-      form.append("file", file);
-      const res = await fetch("/api/admin/upload-image", {
-        method: "POST",
-        body: form,
-      });
-      const data = (await res.json()) as { url?: string; error?: string };
-      if (!res.ok) throw new Error(data.error ?? "Image upload failed");
-      setImageUrl(data.url ?? null);
+      setImageUrl(await uploadPhoto(file));
     } catch (e) {
       const message = e instanceof Error ? e.message : "Image upload failed";
       setError(message);
@@ -247,15 +261,7 @@ export function ProductFormFields({
     setError(null);
     setUploadingVariant(target);
     try {
-      const form = new FormData();
-      form.append("file", file);
-      const res = await fetch("/api/admin/upload-image", {
-        method: "POST",
-        body: form,
-      });
-      const data = (await res.json()) as { url?: string; error?: string };
-      if (!res.ok) throw new Error(data.error ?? "Image upload failed");
-      updateVariant(target, { imageUrl: data.url ?? null });
+      updateVariant(target, { imageUrl: await uploadPhoto(file) });
     } catch (e) {
       const message = e instanceof Error ? e.message : "Image upload failed";
       setError(message);
@@ -474,6 +480,10 @@ export function ProductFormFields({
           )}
           {imageUrl && <Badge variant="accent">Photo uploaded</Badge>}
         </div>
+        <p className="mt-1 text-xs text-muted-foreground">
+          JPG / PNG / WebP — large photos are resized automatically
+          before upload, so phone photos are fine as they are.
+        </p>
         {imageUrl && (
           // eslint-disable-next-line @next/next/no-img-element
           <img

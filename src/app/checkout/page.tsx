@@ -37,12 +37,26 @@ import {
   setDeliveryZone,
 } from "@/store/cartSlice";
 
+/** Checkout form draft in localStorage, so leaving checkout (to edit
+ * the cart, say) and coming back keeps what was typed. The delivery
+ * zone is NOT in here — it already persists in the cart state
+ * (cartSlice, `shoppie:cart:v1`). The payment proof file/id is never
+ * persisted. Cleared after a successful order. */
+const CHECKOUT_DRAFT_KEY = "shoppie:checkout-draft:v1";
+
+type CheckoutDraft = {
+  name?: string;
+  phone?: string;
+  address?: string;
+  paymentMethod?: PaymentMethod;
+};
+
 /** The empty-cart state — also the first paint before the cart hydrates
  * (see the mounted gate in CheckoutPage). */
 function EmptyCart() {
   return (
     <div className="py-12 text-center">
-      <p className="text-muted-foreground">Your cart is empty.</p>
+      <p className="text-muted-foreground">ခြင်းတောင်းထဲတွင် ပစ္စည်း မရှိပါ။</p>
       <Button asChild className="mt-4">
         <Link href="/">Continue shopping</Link>
       </Button>
@@ -80,23 +94,6 @@ export default function CheckoutPage() {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
 
-  // Prefill name + phone from the account once, when the session
-  // arrives (only if the user hasn't typed anything yet).
-  const prefilledRef = useRef(false);
-  useEffect(() => {
-    if (session?.user && !prefilledRef.current) {
-      prefilledRef.current = true;
-      setName(session.user.name ?? "");
-      setPhone(session.user.phone ?? "");
-    }
-  }, [session]);
-
-  // Guests can't check out — send them to /login (the API 401s them too),
-  // and bring them back here after sign-in.
-  useEffect(() => {
-    if (mounted && !sessionPending && !session?.user) router.push("/login?next=/checkout");
-  }, [mounted, sessionPending, session, router]);
-
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
@@ -113,6 +110,81 @@ export default function CheckoutPage() {
    * ProductFormFields (small text-destructive under the field, cleared
    * when the field is edited). */
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
+  // Restore the saved draft once, on mount (client only — localStorage
+  // does not exist during SSR, and the mounted gate above keeps the
+  // first paint identical to the server's). draftLoaded gates the save
+  // effect below so the empty initial state can never overwrite a
+  // saved draft before it is read. draftFieldsRef remembers which of
+  // name/phone came from the draft, so the account prefill does not
+  // overwrite what the customer typed last time.
+  const [draftLoaded, setDraftLoaded] = useState(false);
+  const draftFieldsRef = useRef({ name: false, phone: false });
+  // Only save once the customer actually edits a field, so the
+  // account prefill alone never becomes a stale draft.
+  const draftDirtyRef = useRef(false);
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(CHECKOUT_DRAFT_KEY);
+      if (raw) {
+        const draft = JSON.parse(raw) as CheckoutDraft;
+        if (typeof draft.name === "string" && draft.name) {
+          setName(draft.name);
+          draftFieldsRef.current.name = true;
+        }
+        if (typeof draft.phone === "string" && draft.phone) {
+          setPhone(draft.phone);
+          draftFieldsRef.current.phone = true;
+        }
+        if (typeof draft.address === "string" && draft.address) {
+          setAddress(draft.address);
+        }
+        if (
+          draft.paymentMethod &&
+          AVAILABLE_PAYMENT_METHODS.includes(draft.paymentMethod)
+        ) {
+          setPaymentMethod(draft.paymentMethod);
+        }
+      }
+    } catch {
+      // Corrupted draft or blocked storage — start with a fresh form.
+    }
+    setDraftLoaded(true);
+  }, []);
+
+  // Prefill name + phone from the account once, when the session
+  // arrives — only for fields the draft did not already fill. Waits
+  // for the draft read so the two never race.
+  const prefilledRef = useRef(false);
+  useEffect(() => {
+    if (draftLoaded && session?.user && !prefilledRef.current) {
+      prefilledRef.current = true;
+      if (!draftFieldsRef.current.name) setName(session.user.name ?? "");
+      if (!draftFieldsRef.current.phone) setPhone(session.user.phone ?? "");
+    }
+  }, [session, draftLoaded]);
+
+  // Save the draft as the customer types. The delivery zone already
+  // persists in the cart state; the proof file/id is never saved.
+  // After a successful order the draft is removed (see handleSubmit)
+  // and placedOrderId stops this effect from writing it back.
+  useEffect(() => {
+    if (!draftLoaded || placedOrderId || !draftDirtyRef.current) return;
+    try {
+      window.localStorage.setItem(
+        CHECKOUT_DRAFT_KEY,
+        JSON.stringify({ name, phone, address, paymentMethod }),
+      );
+    } catch {
+      // Storage full/blocked — the form still works without a draft.
+    }
+  }, [draftLoaded, placedOrderId, name, phone, address, paymentMethod]);
+
+  // Guests can't check out — send them to /login (the API 401s them too),
+  // and bring them back here after sign-in.
+  useEffect(() => {
+    if (mounted && !sessionPending && !session?.user) router.push("/login?next=/checkout");
+  }, [mounted, sessionPending, session, router]);
 
   function clearFieldError(key: string) {
     setFieldErrors((errs) => {
@@ -148,7 +220,7 @@ export default function CheckoutPage() {
     setError("");
     setFieldErrors({});
     if (items.length === 0) {
-      setError("Your cart is empty.");
+      setError("ခြင်းတောင်းထဲတွင် ပစ္စည်း မရှိပါ။");
       return;
     }
     // noValidate on the form (below) lets Zod be the only validator —
@@ -170,7 +242,11 @@ export default function CheckoutPage() {
           body: form,
         });
         const upJson = await upRes.json();
-        if (!upRes.ok) throw new Error(upJson.error ?? "Proof upload failed");
+        if (!upRes.ok)
+          throw new Error(
+            upJson.error ??
+              "ငွေလွှဲပြေစာ တင်ခြင်း မအောင်မြင်ပါ။ ထပ်ကြိုးစားပေးပါ။",
+          );
         currentProofId = upJson.proofId as string;
         setProofId(currentProofId);
       }
@@ -209,13 +285,25 @@ export default function CheckoutPage() {
         }),
       });
       const json = await res.json();
-      if (!res.ok) throw new Error(json.error ?? "Checkout failed");
+      if (!res.ok)
+        throw new Error(
+          json.error ?? "အော်ဒါတင်ခြင်း မအောင်မြင်ပါ။ ထပ်ကြိုးစားပေးပါ။",
+        );
+      // Order placed — the saved draft has done its job.
+      try {
+        window.localStorage.removeItem(CHECKOUT_DRAFT_KEY);
+      } catch {
+        // Blocked storage — nothing to clear.
+      }
       dispatch(clearCart());
       await queryClient.invalidateQueries({ queryKey: ["my-orders", session?.user?.id] });
       dispatch(showToast("Order placed!"));
       setPlacedOrderId(json.order.id as string);
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Checkout failed";
+      const message =
+        err instanceof Error
+          ? err.message
+          : "အော်ဒါတင်ခြင်း မအောင်မြင်ပါ။ ထပ်ကြိုးစားပေးပါ။";
       setError(message);
       // The proof-upload throw above lands here too, so a failed
       // screenshot upload gets the same toast (not a silent failure).
@@ -364,6 +452,7 @@ export default function CheckoutPage() {
             id="checkout-name"
             value={name}
             onChange={(e) => {
+              draftDirtyRef.current = true;
               setName(e.target.value);
               clearFieldError("name");
             }}
@@ -380,6 +469,7 @@ export default function CheckoutPage() {
             id="checkout-phone"
             value={phone}
             onChange={(e) => {
+              draftDirtyRef.current = true;
               setPhone(e.target.value);
               clearFieldError("phone");
             }}
@@ -400,6 +490,7 @@ export default function CheckoutPage() {
             id="checkout-address"
             value={address}
             onChange={(e) => {
+              draftDirtyRef.current = true;
               setAddress(e.target.value);
               clearFieldError("deliveryAddress");
             }}
@@ -437,7 +528,10 @@ export default function CheckoutPage() {
                   name="paymentMethod"
                   checked={paymentMethod === m}
                   disabled={!AVAILABLE_PAYMENT_METHODS.includes(m)}
-                  onChange={() => setPaymentMethod(m)}
+                  onChange={() => {
+                    draftDirtyRef.current = true;
+                    setPaymentMethod(m);
+                  }}
                   className="sr-only"
                 />
                 {PAYMENT_METHOD_LABELS[m]}{!AVAILABLE_PAYMENT_METHODS.includes(m) && " (coming soon)"}
