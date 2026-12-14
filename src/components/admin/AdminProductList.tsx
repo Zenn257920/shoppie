@@ -1,52 +1,30 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useDispatch } from "react-redux";
-import {
-  type ColumnDef,
-  type FilterFn,
-  type Row,
-} from "@tanstack/react-table";
 import { formatKs, variantPrice, type ProductWithVariants } from "@/lib/utils";
 import { productPastel } from "@/components/shop/ProductCard";
 import { showErrorToast, showToast } from "@/store/uiSlice";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import {
-  DataTable,
-  sortableHeader,
-} from "@/components/ui/data-table";
+import { Input } from "@/components/ui/input";
+import { AddProductForm } from "./AddProductForm";
 import { EditProductForm } from "./EditProductForm";
+import { ProductDrawer } from "./ProductDrawer";
+import type { ProductFormHandle } from "./ProductFormFields";
 
 /** A variant at or below this stock is flagged low (0 = sold out). */
 const LOW_STOCK_THRESHOLD = 3;
 
-/**
- * Stock warning badge for one variant (Batch 1, item 6a): sold out at
- * 0, low stock at 1–3, nothing above that. Brand orange for low,
- * strawberry/destructive for sold out — design tokens only.
- */
-function variantStockBadge(stock: number) {
-  if (stock === 0) {
-    return (
-      <Badge className="bg-strawberry text-destructive">Sold out</Badge>
-    );
-  }
-  if (stock <= LOW_STOCK_THRESHOLD) {
-    return (
-      <Badge className="bg-brand-soft text-brand-deep">Low stock</Badge>
-    );
-  }
-  return null;
+function hasLowStock(product: ProductWithVariants): boolean {
+  return product.variants.some((v) => v.stock <= LOW_STOCK_THRESHOLD);
 }
 
 /**
- * Product-level stock warning for the list row / mobile card, so a
- * low variant is visible without expanding the row: "Sold out" when
- * the whole product is out, otherwise how many variants are low
- * (sold-out variants count as low here; the expanded lines show the
- * per-variant detail).
+ * Product-level stock warning for the list row, so a low variant is
+ * visible without opening the product: "Sold out" when the whole
+ * product is out, otherwise how many variants are low.
  */
 function productStockBadge(product: ProductWithVariants) {
   if (product.totalStock === 0) {
@@ -65,61 +43,18 @@ function productStockBadge(product: ProductWithVariants) {
   );
 }
 
-/** Global search: product name, category, variant size / colour. */
-const productFilterFn: FilterFn<ProductWithVariants> = (
-  row,
-  _columnId,
-  query,
-) => {
-  const p = row.original;
-  const haystack = [
-    p.name,
-    p.category,
-    ...p.variants.flatMap((v) => [v.size, v.color]),
-  ]
-    .join(" ")
-    .toLowerCase();
-  return haystack.includes(String(query).toLowerCase());
-};
-
 /**
- * Admin product list (client part): the stock list plus an Edit affordance
- * and a Delete button per product. Edit expands the shared edit form
- * inline under the row; Delete needs two clicks (Delete → "Confirm
- * delete?") so a slip can't wipe a product — no Dialog component is
- * installed.
+ * Admin Products (redesign approved by Kaung 2026-12-14, demo first):
+ * list-first page — no form on the page. Summary strip, search and
+ * "+ Add product" on top; Add/Edit open a slide-over drawer
+ * (ProductDrawer) holding the one shared form. Exactly one form
+ * instance exists at a time: the drawer is a single fixed element,
+ * responsive by CSS only — the old inline edit form rendered in both
+ * the desktop table and the mobile cards and the stale twin
+ * overwrote photo saves (2026-12-14).
  *
- * TanStack Table (DESIGN.md §16): sortable Product / Stock / Price,
- * global search, pagination, row expansion for the per-variant lines.
- * Mobile cards are the same table rows — search and sort apply on
- * mobile too.
+ * Delete keeps the two-click confirm (Delete → "Confirm delete?").
  */
-/**
- * True at the md breakpoint and up (where DataTable shows the desktop
- * table instead of mobile cards). The edit form must mount in exactly
- * ONE of those two containers: DataTable renders both containers in
- * the DOM (CSS-hidden), so rendering the form in both created two
- * independent form instances with separate state. Uploading a photo
- * in the visible instance left the hidden twin holding the old photo;
- * crossing the breakpoint (window resize / zoom) then showed the
- * stale twin, and pressing Save there wrote the OLD photo back to the
- * DB (Kaung, 2026-12-14: "whatever photo I upload, the cartoon photo
- * stays"). Gating on the breakpoint keeps a single instance; the
- * form only mounts after an Edit click, so the initial value never
- * affects SSR/hydration markup.
- */
-function useIsDesktop(): boolean {
-  const [isDesktop, setIsDesktop] = useState(true);
-  useEffect(() => {
-    const query = window.matchMedia("(min-width: 768px)");
-    const update = () => setIsDesktop(query.matches);
-    update();
-    query.addEventListener("change", update);
-    return () => query.removeEventListener("change", update);
-  }, []);
-  return isDesktop;
-}
-
 export function AdminProductList({
   products,
 }: {
@@ -127,17 +62,45 @@ export function AdminProductList({
 }) {
   const router = useRouter();
   const dispatch = useDispatch();
-  const isDesktop = useIsDesktop();
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [drawer, setDrawer] = useState<
+    | { mode: "add" }
+    | { mode: "edit"; product: ProductWithVariants }
+    | null
+  >(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  /** Guarded close (unsaved-changes confirm) lives in the form. */
+  const formRef = useRef<ProductFormHandle | null>(null);
 
-  const toggleEdit = useCallback((productId: string) => {
-    setConfirmDeleteId(null);
-    setDeleteError(null);
-    setEditingId((current) => (current === productId ? null : productId));
+  const requestCloseDrawer = useCallback(() => {
+    if (formRef.current) {
+      formRef.current.requestClose();
+    } else {
+      setDrawer(null);
+    }
   }, []);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return products;
+    return products.filter((p) =>
+      [p.name, p.category, ...p.variants.flatMap((v) => [v.size, v.color])]
+        .join(" ")
+        .toLowerCase()
+        .includes(q),
+    );
+  }, [products, query]);
+
+  const summary = useMemo(
+    () => ({
+      total: products.length,
+      lowStock: products.filter(hasLowStock).length,
+      totalStock: products.reduce((sum, p) => sum + p.totalStock, 0),
+    }),
+    [products],
+  );
 
   const handleDelete = useCallback(
     async (product: ProductWithVariants) => {
@@ -171,70 +134,99 @@ export function AdminProductList({
     [confirmDeleteId, dispatch, router],
   );
 
-  const editForm = useCallback(
-    (product: ProductWithVariants) => (
-      <div>
-        <h3 className="font-display text-lg font-extrabold tracking-[-0.02em]">
-          Edit {product.name}
-        </h3>
-        <EditProductForm
-          key={product.id}
-          product={product}
-          onClose={() => setEditingId(null)}
-        />
-      </div>
-    ),
-    [],
-  );
-
-  const actionButtons = useCallback(
-    (product: ProductWithVariants) => (
-      <>
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          onClick={() => toggleEdit(product.id)}
-        >
-          {editingId === product.id ? "Hide edit form" : "Edit"}
-        </Button>
-        <Button
-          type="button"
-          variant={confirmDeleteId === product.id ? "secondary" : "ghost"}
-          size="sm"
-          className="text-destructive"
-          disabled={deletingId === product.id}
-          onClick={() => handleDelete(product)}
-        >
-          {deletingId === product.id
-            ? "Deleting…"
-            : confirmDeleteId === product.id
-              ? "Confirm delete?"
-              : "Delete"}
-        </Button>
-      </>
-    ),
-    [confirmDeleteId, deletingId, editingId, handleDelete, toggleEdit],
-  );
-
-  const priceRange = useCallback((product: ProductWithVariants) => {
+  function priceRange(product: ProductWithVariants) {
     return product.minPrice === product.maxPrice
       ? formatKs(product.minPrice)
       : `${formatKs(product.minPrice)} – ${formatKs(product.maxPrice)}`;
-  }, []);
+  }
 
-  const columns = useMemo<ColumnDef<ProductWithVariants, unknown>[]>(
-    () => [
-      {
-        id: "product",
-        header: sortableHeader<ProductWithVariants>("Product"),
-        accessorFn: (p) => p.name,
-        cell: ({ row }) => {
-          const p = row.original;
-          return (
-            <div className="flex items-center gap-3">
+  function variantSummary(product: ProductWithVariants) {
+    return product.variants
+      .map(
+        (v) =>
+          `${v.size} · ${v.color} — ${formatKs(variantPrice(product, v))} · stock ${v.stock}`,
+      )
+      .join("  |  ");
+  }
+
+  return (
+    <div>
+      {/* Summary strip */}
+      <div className="mb-3.5 flex flex-wrap gap-2">
+        <div className="flex items-baseline gap-2 rounded-lg border border-ink/10 bg-white px-3.5 py-2">
+          <b className="font-display text-xl font-extrabold">{summary.total}</b>
+          <span className="text-xs font-bold tracking-wide text-muted-foreground uppercase">
+            Products
+          </span>
+        </div>
+        <div className="flex items-baseline gap-2 rounded-lg border border-ink/10 bg-white px-3.5 py-2">
+          <b
+            className={`font-display text-xl font-extrabold ${
+              summary.lowStock > 0 ? "text-brand-deep" : ""
+            }`}
+          >
+            {summary.lowStock}
+          </b>
+          <span className="text-xs font-bold tracking-wide text-muted-foreground uppercase">
+            Low stock
+          </span>
+        </div>
+        <div className="flex items-baseline gap-2 rounded-lg border border-ink/10 bg-white px-3.5 py-2">
+          <b className="font-display text-xl font-extrabold">
+            {summary.totalStock}
+          </b>
+          <span className="text-xs font-bold tracking-wide text-muted-foreground uppercase">
+            Total stock
+          </span>
+        </div>
+      </div>
+
+      {/* Search + Add */}
+      <div className="mb-3 flex flex-col gap-2.5 sm:flex-row">
+        <Input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search products…"
+          aria-label="Search products"
+          className="flex-1 rounded-lg"
+        />
+        <Button
+          type="button"
+          variant="accent"
+          className="w-full rounded-lg sm:w-auto"
+          onClick={() => {
+            setConfirmDeleteId(null);
+            setDrawer({ mode: "add" });
+          }}
+        >
+          + Add product
+        </Button>
+      </div>
+
+      {/* Product list */}
+      <div className="overflow-hidden rounded-xl border border-ink/10 bg-white">
+        <div className="hidden grid-cols-[56px_1fr_150px_170px_170px] items-center gap-3 bg-cream px-4 py-2.5 text-[11.5px] font-extrabold tracking-wide text-muted-foreground uppercase md:grid">
+          <div />
+          <div>Product</div>
+          <div>Price</div>
+          <div>Stock</div>
+          <div className="text-right">Actions</div>
+        </div>
+        {filtered.length === 0 ? (
+          <p className="px-4 py-9 text-center font-bold text-muted-foreground">
+            {products.length === 0
+              ? "No products yet — tap + Add product to add the first one."
+              : "No products match your search."}
+          </p>
+        ) : (
+          filtered.map((p, index) => (
+            <div
+              key={p.id}
+              className="flex items-start gap-3 border-t border-ink/10 px-3.5 py-3 first:border-t-0 md:grid md:grid-cols-[56px_1fr_150px_170px_170px] md:items-center md:px-4"
+            >
               <div
-                className={`flex h-12 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg font-display text-lg font-extrabold text-ink/40 ${productPastel(p.category, row.index)}`}
+                className={`flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg font-display text-lg font-extrabold text-ink/40 ${productPastel(p.category, index)}`}
               >
                 {p.imageUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
@@ -247,146 +239,100 @@ export function AdminProductList({
                   p.name.charAt(0)
                 )}
               </div>
-              <div>
-                <p className="font-bold">{p.name}</p>
-                <p className="text-muted-foreground">{p.category}</p>
-                {p.isSample && <Badge className="mt-1">နမူနာ</Badge>}
+              <div className="min-w-0 flex-1">
+                <p className="flex flex-wrap items-center gap-2 font-extrabold">
+                  {p.name}
+                  {p.isSample && <Badge>နမူနာ</Badge>}
+                </p>
+                <p className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[13px] font-semibold text-muted-foreground">
+                  <span>{p.category}</span>
+                  <span>
+                    {p.variants.length} variant
+                    {p.variants.length === 1 ? "" : "s"}
+                  </span>
+                  <span className="md:hidden">
+                    <b className="text-ink">{priceRange(p)}</b> · {p.totalStock}{" "}
+                    in stock
+                  </span>
+                  <span className="md:hidden">{productStockBadge(p)}</span>
+                </p>
+                <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                  {variantSummary(p)}
+                </p>
+                {deleteError && confirmDeleteId === p.id && (
+                  <p className="mt-1 text-xs font-bold text-destructive">
+                    {deleteError}
+                  </p>
+                )}
+              </div>
+              <div className="hidden font-bold md:block">{priceRange(p)}</div>
+              <div className="hidden md:block">
+                <span className="flex flex-col items-start gap-1">
+                  <span className="font-bold">{p.totalStock}</span>
+                  {productStockBadge(p)}
+                </span>
+              </div>
+              <div className="flex shrink-0 flex-col gap-2 md:flex-row md:justify-end">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  className="rounded-lg"
+                  onClick={() => {
+                    setConfirmDeleteId(null);
+                    setDeleteError(null);
+                    setDrawer({ mode: "edit", product: p });
+                  }}
+                >
+                  Edit
+                </Button>
+                <Button
+                  type="button"
+                  variant={confirmDeleteId === p.id ? "secondary" : "ghost"}
+                  size="sm"
+                  className="rounded-lg text-destructive"
+                  disabled={deletingId === p.id}
+                  onClick={() => handleDelete(p)}
+                >
+                  {deletingId === p.id
+                    ? "Deleting…"
+                    : confirmDeleteId === p.id
+                      ? "Confirm delete?"
+                      : "Delete"}
+                </Button>
               </div>
             </div>
-          );
-        },
-      },
-      {
-        id: "variants",
-        header: "Variants",
-        accessorFn: (p) => p.variants.length,
-        enableSorting: false,
-        cell: ({ row }) => (
-          <span className="text-muted-foreground">
-            {row.original.variants.length} variant
-            {row.original.variants.length === 1 ? "" : "s"}
-          </span>
-        ),
-      },
-      {
-        accessorKey: "totalStock",
-        header: sortableHeader<ProductWithVariants>("Stock"),
-        meta: { align: "right" },
-        cell: ({ row }) => (
-          <span className="flex flex-col items-end gap-1">
-            <span className="font-bold">{row.original.totalStock}</span>
-            {productStockBadge(row.original)}
-          </span>
-        ),
-      },
-      {
-        id: "price",
-        header: sortableHeader<ProductWithVariants>("Price"),
-        accessorFn: (p) => p.minPrice,
-        meta: { align: "right" },
-        cell: ({ row }) => (
-          <span className="font-bold">{priceRange(row.original)}</span>
-        ),
-      },
-      {
-        id: "actions",
-        header: "Actions",
-        enableSorting: false,
-        enableHiding: false,
-        cell: ({ row }) => {
-          const p = row.original;
-          return (
-            <div>
-              <div className="flex flex-wrap gap-2">{actionButtons(p)}</div>
-              {deleteError && confirmDeleteId === p.id && (
-                <p className="mt-2 text-xs font-bold text-destructive">
-                  {deleteError}
-                </p>
-              )}
-            </div>
-          );
-        },
-      },
-    ],
-    [actionButtons, confirmDeleteId, deleteError, priceRange],
-  );
-
-  function variantLines(product: ProductWithVariants) {
-    return (
-      <ul className="space-y-1 text-sm text-muted-foreground">
-        {product.variants.map((v) => (
-          <li key={v.id} className="flex flex-wrap items-center gap-2">
-            <span>
-              {v.size} · {v.color} — {formatKs(variantPrice(product, v))} ·
-              stock {v.stock}
-            </span>
-            {variantStockBadge(v.stock)}
-          </li>
-        ))}
-      </ul>
-    );
-  }
-
-  function mobileCard(row: Row<ProductWithVariants>) {
-    const p = row.original;
-    return (
-      <div className="rounded-[20px] border border-ink/10 bg-white p-4">
-        <div className="flex justify-between gap-2">
-          <p className="min-w-0 font-medium">
-            {p.name} · {p.category}
-            {p.isSample && (
-              <span className="ml-2 rounded-full bg-cream px-2 py-0.5 text-xs text-ink">
-                နမူနာ
-              </span>
-            )}
-          </p>
-          <div className="flex shrink-0 flex-col items-end gap-1">
-            <p className="text-sm text-muted-foreground">
-              {p.totalStock} in stock
-            </p>
-            {productStockBadge(p)}
-          </div>
-        </div>
-        <div className="mt-2">{variantLines(p)}</div>
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          {actionButtons(p)}
-        </div>
-        {deleteError && confirmDeleteId === p.id && (
-          <p className="mt-2 text-sm font-bold text-destructive">
-            {deleteError}
-          </p>
+          ))
         )}
       </div>
-    );
-  }
 
-  return (
-    <DataTable
-      columns={columns}
-      data={products}
-      searchPlaceholder="Search products…"
-      globalFilterFn={productFilterFn}
-      renderExpandedRow={(row) => (
-        <div>
-          <p className="mb-1 text-xs font-bold text-muted-foreground">
-            Variants — size · colour — price · stock
-          </p>
-          {variantLines(row.original)}
-        </div>
+      {/* Add / Edit drawer — one form instance, responsive by CSS. */}
+      {drawer?.mode === "add" && (
+        <ProductDrawer
+          title="Add product"
+          subtitle="New product for the shop"
+          onClose={requestCloseDrawer}
+        >
+          <AddProductForm
+            formRef={formRef}
+            onClose={() => setDrawer(null)}
+          />
+        </ProductDrawer>
       )}
-      renderExtraRow={(row) =>
-        isDesktop && editingId === row.original.id
-          ? editForm(row.original)
-          : null
-      }
-      renderMobileCard={mobileCard}
-      renderMobileExtra={(row) =>
-        !isDesktop && editingId === row.original.id ? (
-          <div className="mt-4 rounded-[20px] border border-ink/10 bg-white p-4">
-            {editForm(row.original)}
-          </div>
-        ) : null
-      }
-    />
+      {drawer?.mode === "edit" && (
+        <ProductDrawer
+          title={`Edit ${drawer.product.name}`}
+          subtitle={`${drawer.product.category} · ${priceRange(drawer.product)}`}
+          onClose={requestCloseDrawer}
+        >
+          <EditProductForm
+            key={drawer.product.id}
+            product={drawer.product}
+            formRef={formRef}
+            onClose={() => setDrawer(null)}
+          />
+        </ProductDrawer>
+      )}
+    </div>
   );
 }

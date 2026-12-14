@@ -1,6 +1,13 @@
 "use client";
 
-import { Fragment, useRef, useState } from "react";
+import {
+  Fragment,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { useDispatch } from "react-redux";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -98,7 +105,15 @@ function initialRows(initial: ProductFormInitial): VariantRow[] {
   }));
 }
 
+/** Imperative handle so the drawer shell (X / overlay / Escape) can
+ * ask the form to close — the form confirms first when there are
+ * unsaved changes. */
+export interface ProductFormHandle {
+  requestClose: () => void;
+}
+
 interface ProductFormFieldsProps {
+  formRef?: RefObject<ProductFormHandle | null>;
   initial: ProductFormInitial;
   /** Prefix for label ids — must be unique when several forms share a page. */
   idPrefix: string;
@@ -137,6 +152,7 @@ const CATEGORY_OPTIONS = [
 ] as const;
 
 export function ProductFormFields({
+  formRef,
   initial,
   idPrefix,
   submitLabel,
@@ -209,6 +225,94 @@ export function ProductFormFields({
   /** Per-field errors from the Zod schema, keyed by field ("name",
    * "basePrice", "category") or variant row ("variants.0.stock"). */
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
+  /** Accordion sections (drawer redesign 2026-12-14): Basic info +
+   * Photo open by default, Variants + Description collapsed so the
+   * form does not feel huge. Validation re-opens a section that
+   * contains an error. */
+  const [openSections, setOpenSections] = useState({
+    basic: true,
+    photo: true,
+    variants: false,
+    description: false,
+  });
+  function toggleSection(section: keyof typeof openSections) {
+    setOpenSections((open) => ({ ...open, [section]: !open[section] }));
+  }
+
+  /**
+   * Unsaved-changes guard. Snapshot of the values that only persist
+   * on Save; closing the drawer with a different snapshot asks first.
+   * In edit mode the main photo + gallery auto-save on upload, so
+   * they are excluded — closing never loses them. In add mode nothing
+   * is saved yet, so photos count as unsaved work.
+   */
+  function snapshotOf(values: {
+    name: string;
+    description: string;
+    basePrice: string;
+    category: string;
+    isSample: boolean;
+    variants: VariantRow[];
+    imageUrl: string | null;
+    galleryImages: { url: string }[];
+  }): string {
+    const { imageUrl: img, galleryImages: gallery, ...rest } = values;
+    return JSON.stringify(
+      onMainPhotoChange ? rest : { ...rest, imageUrl: img, galleryImages: gallery },
+    );
+  }
+  const cleanSnapshotRef = useRef<string | null>(null);
+  if (cleanSnapshotRef.current === null) {
+    cleanSnapshotRef.current = snapshotOf({
+      name: initial.name ?? "",
+      description: initial.description ?? "",
+      basePrice: initial.basePrice ?? "",
+      category: initial.category ?? "",
+      isSample: initial.isSample ?? false,
+      variants: initialRows(initial),
+      imageUrl: initial.imageUrl ?? null,
+      galleryImages: (initial.galleryImages ?? []).map((image) => ({
+        url: image.url,
+      })),
+    });
+  }
+  function isDirty(): boolean {
+    return (
+      snapshotOf({
+        name,
+        description,
+        basePrice,
+        category,
+        isSample,
+        variants,
+        imageUrl,
+        galleryImages,
+      }) !== cleanSnapshotRef.current
+    );
+  }
+  function markClean() {
+    cleanSnapshotRef.current = snapshotOf({
+      name,
+      description,
+      basePrice,
+      category,
+      isSample,
+      variants,
+      imageUrl,
+      galleryImages,
+    });
+  }
+  function requestClose() {
+    if (
+      isDirty() &&
+      !window.confirm("Discard unsaved changes?")
+    ) {
+      return;
+    }
+    onCancel?.();
+  }
+  useImperativeHandle(formRef, () => ({ requestClose }));
 
   function clearFieldError(key: string) {
     setFieldErrors((errs) => {
@@ -502,6 +606,18 @@ export function ProductFormFields({
       }
       setFieldErrors(errs);
       if (formError) setError(formError);
+      // Never hide an error inside a collapsed section.
+      setOpenSections((open) => ({
+        basic:
+          open.basic ||
+          Boolean(errs.name || errs.basePrice || errs.category),
+        photo: open.photo || Boolean(errs.imageUrl || errs.galleryImages),
+        variants:
+          open.variants ||
+          Boolean(formError) ||
+          Object.keys(errs).some((key) => key.startsWith("variants.")),
+        description: open.description || Boolean(errs.description),
+      }));
       return;
     }
 
@@ -509,6 +625,8 @@ export function ProductFormFields({
     try {
       const message = await onSubmit(parsed.data);
       setSavedImageUrl(imageUrl);
+      // Saved — closing the drawer now must not ask about discarding.
+      markClean();
       // Success is a toast now (the old inline success Badge is gone);
       // field errors stay inline below their fields.
       dispatch(showToast(message));
@@ -524,460 +642,584 @@ export function ProductFormFields({
     }
   }
 
+  const filledVariantCount = variants.filter(
+    (v) => v.size.trim() !== "" || v.color.trim() !== "",
+  ).length;
+
   return (
-    <form onSubmit={handleSubmit} className="mt-4 space-y-4">
-      <div>
-        <label htmlFor={`${idPrefix}name`} className="mb-1 block text-sm font-bold">
-          Name
-        </label>
-        <Input
-          id={`${idPrefix}name`}
-          value={name}
-          onChange={(e) => {
-            setName(e.target.value);
-            clearFieldError("name");
-          }}
-          placeholder="e.g. Cotton T-shirt"
-        />
-        {fieldErrors.name && (
-          <p className="mt-1 text-xs font-bold text-destructive">
-            {fieldErrors.name}
-          </p>
-        )}
-      </div>
-
-      <div>
-        <label
-          htmlFor={`${idPrefix}description`}
-          className="mb-1 block text-sm font-bold"
+    <form
+      onSubmit={handleSubmit}
+      className="flex min-h-0 flex-1 flex-col"
+    >
+      <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto px-3.5 py-3.5">
+        <FormSection
+          title="Basic info"
+          open={openSections.basic}
+          onToggle={() => toggleSection("basic")}
         >
-          Description
-        </label>
-        <textarea
-          id={`${idPrefix}description`}
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          placeholder="Short description for the product page"
-          rows={3}
-          className="w-full rounded-[20px] border border-input bg-white px-4 py-2 text-sm text-ink outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
-        />
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div>
-          <label
-            htmlFor={`${idPrefix}price`}
-            className="mb-1 block text-sm font-bold"
-          >
-            Base price (Ks)
-          </label>
-          <Input
-            id={`${idPrefix}price`}
-            type="number"
-            min={0}
-            inputMode="numeric"
-            value={basePrice}
-            onChange={(e) => {
-              setBasePrice(e.target.value);
-              clearFieldError("basePrice");
-            }}
-            placeholder="e.g. 15000"
-          />
-          {fieldErrors.basePrice && (
-            <p className="mt-1 text-xs font-bold text-destructive">
-              {fieldErrors.basePrice}
-            </p>
-          )}
-        </div>
-        <div>
-          <span className="mb-1 block text-sm font-bold">Category</span>
-          {/* shadcn Select (not a native <select>): the open menu is a
-              styled cream panel, not the OS-native list. Empty value
-              shows the placeholder; the schema still requires a
-              category, so submitting without one shows the inline
-              field error below. */}
-          <Select
-            value={category === "" ? undefined : category}
-            onValueChange={(value) => {
-              setCategory(value);
-              clearFieldError("category");
-            }}
-          >
-            <SelectTrigger aria-label="Category">
-              <SelectValue placeholder="Select a category" />
-            </SelectTrigger>
-            <SelectContent>
-              {categoryOptions.map((option) => (
-                <SelectItem key={option.value} value={option.value}>
-                  {option.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          {fieldErrors.category && (
-            <p className="mt-1 text-xs font-bold text-destructive">
-              {fieldErrors.category}
-            </p>
-          )}
-        </div>
-      </div>
-
-      <div>
-        <span className="mb-1 block text-sm font-bold">Photo</span>
-        <div className="flex flex-wrap items-center gap-3">
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            className="hidden"
-            onChange={(e) => {
-              handleImageSelect(e.target.files?.[0]);
-              // Reset so the same file can be picked again (e.g. after
-              // removing the photo) — without this the browser does not
-              // fire onChange for an identical selection.
-              e.target.value = "";
-            }}
-          />
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={() => fileInputRef.current?.click()}
-            disabled={uploading}
-          >
-            {uploading ? "Uploading…" : imageUrl ? "Change photo" : "Upload photo"}
-          </Button>
-          {imageUrl && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              disabled={uploading}
-              onClick={handleRemoveMainPhoto}
+          <div>
+            <label
+              htmlFor={`${idPrefix}name`}
+              className="mb-1 block text-[12.5px] font-extrabold tracking-wide text-muted-foreground uppercase"
             >
-              Remove photo
-            </Button>
-          )}
-          {imageUrl && !photoError && (
-            <Badge variant="accent">
-              {onMainPhotoChange
-                ? imageUrl === savedImageUrl
-                  ? "Photo saved"
-                  : "Saving photo…"
-                : "Photo uploaded — saves with the product"}
-            </Badge>
-          )}
-        </div>
-        <p className="mt-1 text-xs text-muted-foreground">
-          JPG / PNG / WebP — large photos are resized automatically
-          before upload, so phone photos are fine as they are.
-          {onMainPhotoChange
-            ? " A new photo saves immediately — no need to press Save changes."
-            : ""}
-        </p>
-        {photoError && (
-          <p className="mt-2 text-sm font-bold text-destructive">
-            {photoError}
-          </p>
-        )}
-        {imageUrl && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            key={imageUrl}
-            src={imageUrl}
-            alt="Product photo preview"
-            className="mt-3 h-32 w-32 rounded-[20px] bg-cream object-contain p-2"
-          />
-        )}
-      </div>
-
-      <div>
-        <span className="mb-1 block text-sm font-bold">
-          Gallery photos{" "}
-          <span className="font-normal text-muted-foreground">
-            ({galleryImages.length} / {MAX_GALLERY_IMAGES})
-          </span>
-        </span>
-        <div className="flex flex-wrap items-center gap-3">
-          <input
-            ref={galleryFileInputRef}
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            multiple
-            className="hidden"
-            onChange={(e) => {
-              handleGallerySelect(e.target.files);
-              // Reset so the same files can be picked again.
-              e.target.value = "";
-            }}
-          />
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={() => galleryFileInputRef.current?.click()}
-            disabled={
-              uploadingGallery || galleryImages.length >= MAX_GALLERY_IMAGES
-            }
-          >
-            {uploadingGallery ? "Uploading…" : "Add gallery photos"}
-          </Button>
-          {galleryImages.length >= MAX_GALLERY_IMAGES && (
-            <span className="text-xs font-bold text-muted-foreground">
-              Gallery is full ({MAX_GALLERY_IMAGES} photos max) — remove
-              one to add another.
-            </span>
-          )}
-        </div>
-        <p className="mt-1 text-xs text-muted-foreground">
-          Extra photos shown as thumbnails on the product page, after the
-          main photo above. JPG / PNG / WebP, up to {MAX_GALLERY_IMAGES}{" "}
-          photos — use the arrows to change their order.
-        </p>
-        {fieldErrors.galleryImages && (
-          <p className="mt-1 text-xs font-bold text-destructive">
-            {fieldErrors.galleryImages}
-          </p>
-        )}
-        {galleryImages.length > 0 && (
-          <div className="mt-3 grid grid-cols-3 gap-3 sm:grid-cols-5">
-            {galleryImages.map((image, i) => (
-              <div key={`${image.url}-${i}`}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={image.url}
-                  alt={`Gallery photo ${i + 1} preview`}
-                  className="aspect-square w-full rounded-[20px] bg-cream object-contain p-2"
-                />
-                <div className="mt-1 flex items-center justify-center gap-1">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="px-2"
-                    aria-label={`Move gallery photo ${i + 1} earlier`}
-                    disabled={uploadingGallery || i === 0}
-                    onClick={() => moveGalleryImage(i, -1)}
-                  >
-                    ←
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="px-2"
-                    aria-label={`Move gallery photo ${i + 1} later`}
-                    disabled={
-                      uploadingGallery || i === galleryImages.length - 1
-                    }
-                    onClick={() => moveGalleryImage(i, 1)}
-                  >
-                    →
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="px-2"
-                    aria-label={`Remove gallery photo ${i + 1}`}
-                    title="Remove"
-                    disabled={uploadingGallery}
-                    onClick={() => removeGalleryImage(i)}
-                  >
-                    ✕
-                  </Button>
-                </div>
-              </div>
-            ))}
+              Name
+            </label>
+            <Input
+              id={`${idPrefix}name`}
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value);
+                clearFieldError("name");
+              }}
+              placeholder="e.g. Cotton T-shirt"
+              className="h-10 rounded-lg"
+            />
+            {fieldErrors.name && (
+              <p className="mt-1 text-xs font-bold text-destructive">
+                {fieldErrors.name}
+              </p>
+            )}
           </div>
-        )}
-      </div>
 
-      <div>
-        <label
-          htmlFor={`${idPrefix}sample`}
-          className="flex cursor-pointer items-center gap-3 text-sm font-bold"
-        >
-          <input
-            id={`${idPrefix}sample`}
-            type="checkbox"
-            checked={isSample}
-            onChange={(e) => setIsSample(e.target.checked)}
-            className="h-5 w-5 accent-ink"
-          />
-          Sample product — show the နမူနာ badge on the shop
-        </label>
-        <p className="mt-1 text-xs text-muted-foreground">
-          Real products should leave this off — the badge is only for
-          sample / placeholder listings.
-        </p>
-      </div>
-
-      <div>
-        <span className="mb-1 block text-sm font-bold">Variants</span>
-        <div className="space-y-2">
-          {variants.map((v, i) => (
-            <Fragment key={v.id ?? `new-${i}`}>
-              {/* Mobile: variant fields stack vertically, one full-width
-                  input per row, so nothing is squeezed at 360px. Desktop:
-                  one row of size / color / stock / price / Remove. */}
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1fr_1fr_1fr_auto]">
-                <Input
-                  value={v.size}
-                  onChange={(e) => updateVariant(i, { size: e.target.value })}
-                  placeholder="Size (e.g. M)"
-                  aria-label={`Variant ${i + 1} size`}
-                />
-                <Input
-                  value={v.color}
-                  onChange={(e) =>
-                    updateVariant(i, { color: e.target.value })
-                  }
-                  placeholder="Color (e.g. Black)"
-                  aria-label={`Variant ${i + 1} color`}
-                />
-                <Input
-                  type="number"
-                  min={0}
-                  inputMode="numeric"
-                  value={v.stock}
-                  onChange={(e) => updateVariant(i, { stock: e.target.value })}
-                  placeholder="Stock"
-                  aria-label={`Variant ${i + 1} stock`}
-                />
-                <Input
-                  type="number"
-                  min={0}
-                  inputMode="numeric"
-                  value={v.priceOverride}
-                  onChange={(e) =>
-                    updateVariant(i, { priceOverride: e.target.value })
-                  }
-                  placeholder="Price override (Ks, optional)"
-                  aria-label={`Variant ${i + 1} price override`}
-                />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="w-full sm:w-auto"
-                  disabled={
-                    variants.length <= 1 || uploadingVariant !== null
-                  }
-                  onClick={() =>
-                    setVariants((rows) => rows.filter((_, j) => j !== i))
-                  }
-                >
-                  Remove
-                </Button>
-              </div>
-              {variantErrors(i).length > 0 && (
-                <p className="text-xs font-bold text-destructive">
-                  {variantErrors(i).join(" · ")}
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label
+                htmlFor={`${idPrefix}price`}
+                className="mb-1 block text-[12.5px] font-extrabold tracking-wide text-muted-foreground uppercase"
+              >
+                Base price (Ks)
+              </label>
+              <Input
+                id={`${idPrefix}price`}
+                type="number"
+                min={0}
+                inputMode="numeric"
+                value={basePrice}
+                onChange={(e) => {
+                  setBasePrice(e.target.value);
+                  clearFieldError("basePrice");
+                }}
+                placeholder="e.g. 15000"
+                className="h-10 rounded-lg"
+              />
+              {fieldErrors.basePrice && (
+                <p className="mt-1 text-xs font-bold text-destructive">
+                  {fieldErrors.basePrice}
                 </p>
               )}
-              {/* Per-variant photo: thumbnail + upload / remove. No photo
-                  = the product photo is used on the storefront (with the
-                  နမူနာ badge, DESIGN.md §17). */}
-              <div className="flex flex-wrap items-center gap-3">
-                {v.imageUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={v.imageUrl}
-                    alt={`Variant ${i + 1} photo preview`}
-                    className="h-16 w-16 rounded-xl bg-cream object-contain p-1"
-                  />
-                ) : (
-                  <span className="text-xs text-muted-foreground">
-                    No variant photo — product photo will be used
-                  </span>
-                )}
+            </div>
+            <div>
+              <span className="mb-1 block text-[12.5px] font-extrabold tracking-wide text-muted-foreground uppercase">
+                Category
+              </span>
+              {/* shadcn Select (not a native <select>): the open menu is a
+                  styled cream panel, not the OS-native list. Empty value
+                  shows the placeholder; the schema still requires a
+                  category, so submitting without one shows the inline
+                  field error below. */}
+              <Select
+                value={category === "" ? undefined : category}
+                onValueChange={(value) => {
+                  setCategory(value);
+                  clearFieldError("category");
+                }}
+              >
+                <SelectTrigger aria-label="Category" className="h-10 rounded-lg">
+                  <SelectValue placeholder="Select a category" />
+                </SelectTrigger>
+                <SelectContent>
+                  {categoryOptions.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {fieldErrors.category && (
+                <p className="mt-1 text-xs font-bold text-destructive">
+                  {fieldErrors.category}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div>
+            <label
+              htmlFor={`${idPrefix}sample`}
+              className="flex cursor-pointer items-center gap-3 text-sm font-bold"
+            >
+              <input
+                id={`${idPrefix}sample`}
+                type="checkbox"
+                checked={isSample}
+                onChange={(e) => setIsSample(e.target.checked)}
+                className="h-5 w-5 accent-ink"
+              />
+              Sample product — show the နမူနာ badge on the shop
+            </label>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Real products should leave this off — the badge is only for
+              sample / placeholder listings.
+            </p>
+          </div>
+        </FormSection>
+
+        <FormSection
+          title="Photo"
+          hint={imageUrl ? undefined : "No photo yet"}
+          open={openSections.photo}
+          onToggle={() => toggleSection("photo")}
+        >
+          <div className="flex items-start gap-3.5">
+            {imageUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                key={imageUrl}
+                src={imageUrl}
+                alt="Product photo preview"
+                className="h-24 w-24 shrink-0 rounded-[10px] bg-cream object-contain p-1.5"
+              />
+            ) : (
+              <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-[10px] bg-cream text-xs font-bold text-muted-foreground">
+                No photo
+              </div>
+            )}
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="hidden"
+                  onChange={(e) => {
+                    handleImageSelect(e.target.files?.[0]);
+                    // Reset so the same file can be picked again (e.g. after
+                    // removing the photo) — without this the browser does not
+                    // fire onChange for an identical selection.
+                    e.target.value = "";
+                  }}
+                />
                 <Button
                   type="button"
                   variant="secondary"
                   size="sm"
-                  disabled={uploadingVariant !== null}
-                  onClick={() => {
-                    variantUploadTargetRef.current = i;
-                    variantFileInputRef.current?.click();
-                  }}
+                  className="rounded-lg"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={uploading}
                 >
-                  {uploadingVariant === i
+                  {uploading
                     ? "Uploading…"
-                    : v.imageUrl
+                    : imageUrl
                       ? "Change photo"
                       : "Upload photo"}
                 </Button>
-                {v.imageUrl && (
+                {imageUrl && (
                   <Button
                     type="button"
                     variant="ghost"
                     size="sm"
-                    disabled={uploadingVariant !== null}
-                    onClick={() => updateVariant(i, { imageUrl: null })}
+                    className="rounded-lg text-destructive"
+                    disabled={uploading}
+                    onClick={handleRemoveMainPhoto}
                   >
-                    Remove photo
+                    Remove
                   </Button>
                 )}
-                {onMainPhotoChange && (
-                  <span className="text-xs text-muted-foreground">
-                    Variant photo saves with Save changes
-                  </span>
+                {imageUrl && !photoError && (
+                  <Badge variant="accent">
+                    {onMainPhotoChange
+                      ? imageUrl === savedImageUrl
+                        ? "Photo saved"
+                        : "Saving photo…"
+                      : "Photo uploaded — saves with the product"}
+                  </Badge>
                 )}
               </div>
-            </Fragment>
-          ))}
-        </div>
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          className="mt-2 w-full sm:w-auto"
-          disabled={uploadingVariant !== null}
-          onClick={() => setVariants((rows) => [...rows, emptyRow()])}
-        >
-          Add variant
-        </Button>
-        {/* Shared by all variant rows — the target row is set when its
-            Upload button is clicked (see variantUploadTargetRef). */}
-        <input
-          ref={variantFileInputRef}
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          className="hidden"
-          onChange={(e) => {
-            handleVariantImageSelect(e.target.files?.[0]);
-            // Reset so the same file can be picked again.
-            e.target.value = "";
-          }}
-        />
-      </div>
+              <p className="mt-1.5 text-xs text-muted-foreground">
+                JPG / PNG / WebP — large photos are resized automatically
+                before upload, so phone photos are fine as they are.
+                {onMainPhotoChange
+                  ? " A new photo saves immediately — no need to press Save changes."
+                  : ""}
+              </p>
+              {photoError && (
+                <p className="mt-2 text-sm font-bold text-destructive">
+                  {photoError}
+                </p>
+              )}
+            </div>
+          </div>
 
-      {error && <p className="text-sm font-bold text-destructive">{error}</p>}
+          <div>
+            <span className="mb-1 block text-[12.5px] font-extrabold tracking-wide text-muted-foreground uppercase">
+              Gallery photos ({galleryImages.length} / {MAX_GALLERY_IMAGES})
+            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                ref={galleryFileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                multiple
+                className="hidden"
+                onChange={(e) => {
+                  handleGallerySelect(e.target.files);
+                  // Reset so the same files can be picked again.
+                  e.target.value = "";
+                }}
+              />
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                className="rounded-lg"
+                onClick={() => galleryFileInputRef.current?.click()}
+                disabled={
+                  uploadingGallery ||
+                  galleryImages.length >= MAX_GALLERY_IMAGES
+                }
+              >
+                {uploadingGallery ? "Uploading…" : "Add gallery photos"}
+              </Button>
+              {galleryImages.length >= MAX_GALLERY_IMAGES && (
+                <span className="text-xs font-bold text-muted-foreground">
+                  Gallery is full ({MAX_GALLERY_IMAGES} photos max) — remove
+                  one to add another.
+                </span>
+              )}
+            </div>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Extra photos shown as thumbnails on the product page, after the
+              main photo above. Use the arrows to change their order.
+            </p>
+            {fieldErrors.galleryImages && (
+              <p className="mt-1 text-xs font-bold text-destructive">
+                {fieldErrors.galleryImages}
+              </p>
+            )}
+            {galleryImages.length > 0 && (
+              <div className="mt-2.5 grid grid-cols-4 gap-2.5 sm:grid-cols-5">
+                {galleryImages.map((image, i) => (
+                  <div key={`${image.url}-${i}`}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={image.url}
+                      alt={`Gallery photo ${i + 1} preview`}
+                      className="aspect-square w-full rounded-[10px] bg-cream object-contain p-1.5"
+                    />
+                    <div className="mt-0.5 flex items-center justify-center gap-0.5">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 px-1.5"
+                        aria-label={`Move gallery photo ${i + 1} earlier`}
+                        disabled={uploadingGallery || i === 0}
+                        onClick={() => moveGalleryImage(i, -1)}
+                      >
+                        ←
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 px-1.5"
+                        aria-label={`Move gallery photo ${i + 1} later`}
+                        disabled={
+                          uploadingGallery || i === galleryImages.length - 1
+                        }
+                        onClick={() => moveGalleryImage(i, 1)}
+                      >
+                        →
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 px-1.5"
+                        aria-label={`Remove gallery photo ${i + 1}`}
+                        title="Remove"
+                        disabled={uploadingGallery}
+                        onClick={() => removeGalleryImage(i)}
+                      >
+                        ✕
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </FormSection>
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-        <Button
-          type="submit"
-          disabled={
-            submitting ||
-            uploading ||
-            uploadingVariant !== null ||
-            uploadingGallery
-          }
-          className="w-full sm:w-auto"
+        <FormSection
+          title="Variants"
+          hint={`${filledVariantCount} variant${filledVariantCount === 1 ? "" : "s"}`}
+          open={openSections.variants}
+          onToggle={() => toggleSection("variants")}
         >
-          {submitting ? busyLabel : submitLabel}
-        </Button>
-        {onCancel && (
+          <div className="space-y-2.5">
+            <div className="grid grid-cols-[52px_1fr_60px_88px_32px] items-center gap-1.5 px-0.5 text-[11px] font-extrabold tracking-wide text-muted-foreground uppercase sm:grid-cols-[64px_1fr_72px_110px_36px] sm:gap-2">
+              <span>Size</span>
+              <span>Colour</span>
+              <span>Stock</span>
+              <span>Price Ks</span>
+              <span />
+            </div>
+            {variants.map((v, i) => (
+              <Fragment key={v.id ?? `new-${i}`}>
+                <div className="grid grid-cols-[52px_1fr_60px_88px_32px] items-center gap-1.5 sm:grid-cols-[64px_1fr_72px_110px_36px] sm:gap-2">
+                  <Input
+                    value={v.size}
+                    onChange={(e) =>
+                      updateVariant(i, { size: e.target.value })
+                    }
+                    placeholder="M"
+                    aria-label={`Variant ${i + 1} size`}
+                    className="h-9 rounded-lg px-2"
+                  />
+                  <Input
+                    value={v.color}
+                    onChange={(e) =>
+                      updateVariant(i, { color: e.target.value })
+                    }
+                    placeholder="Black"
+                    aria-label={`Variant ${i + 1} color`}
+                    className="h-9 rounded-lg px-2"
+                  />
+                  <Input
+                    type="number"
+                    min={0}
+                    inputMode="numeric"
+                    value={v.stock}
+                    onChange={(e) =>
+                      updateVariant(i, { stock: e.target.value })
+                    }
+                    placeholder="0"
+                    aria-label={`Variant ${i + 1} stock`}
+                    className="h-9 rounded-lg px-2"
+                  />
+                  <Input
+                    type="number"
+                    min={0}
+                    inputMode="numeric"
+                    value={v.priceOverride}
+                    onChange={(e) =>
+                      updateVariant(i, { priceOverride: e.target.value })
+                    }
+                    placeholder="Optional"
+                    aria-label={`Variant ${i + 1} price override (Ks, optional)`}
+                    className="h-9 rounded-lg px-2"
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-9 w-8 rounded-lg px-0 text-destructive sm:w-9"
+                    aria-label={`Remove variant ${i + 1}`}
+                    title="Remove variant"
+                    disabled={
+                      variants.length <= 1 || uploadingVariant !== null
+                    }
+                    onClick={() =>
+                      setVariants((rows) => rows.filter((_, j) => j !== i))
+                    }
+                  >
+                    ✕
+                  </Button>
+                </div>
+                {variantErrors(i).length > 0 && (
+                  <p className="text-xs font-bold text-destructive">
+                    {variantErrors(i).join(" · ")}
+                  </p>
+                )}
+                {/* Per-variant photo: thumbnail + upload / remove. No photo
+                    = the product photo is used on the storefront (with the
+                    နမူနာ badge, DESIGN.md §17). */}
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {v.imageUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={v.imageUrl}
+                      alt={`Variant ${i + 1} photo preview`}
+                      className="h-12 w-12 rounded-lg bg-cream object-contain p-1"
+                    />
+                  ) : (
+                    <span className="text-xs text-muted-foreground">
+                      No variant photo — product photo will be used
+                    </span>
+                  )}
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    className="rounded-lg"
+                    disabled={uploadingVariant !== null}
+                    onClick={() => {
+                      variantUploadTargetRef.current = i;
+                      variantFileInputRef.current?.click();
+                    }}
+                  >
+                    {uploadingVariant === i
+                      ? "Uploading…"
+                      : v.imageUrl
+                        ? "Change photo"
+                        : "Upload photo"}
+                  </Button>
+                  {v.imageUrl && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="rounded-lg text-destructive"
+                      disabled={uploadingVariant !== null}
+                      onClick={() => updateVariant(i, { imageUrl: null })}
+                    >
+                      Remove photo
+                    </Button>
+                  )}
+                  {onMainPhotoChange && (
+                    <span className="text-xs text-muted-foreground">
+                      Variant photo saves with Save changes
+                    </span>
+                  )}
+                </div>
+              </Fragment>
+            ))}
+          </div>
           <Button
             type="button"
             variant="secondary"
-            disabled={submitting}
-            onClick={onCancel}
-            className="w-full sm:w-auto"
+            size="sm"
+            className="w-full rounded-lg border-dashed"
+            disabled={uploadingVariant !== null}
+            onClick={() => setVariants((rows) => [...rows, emptyRow()])}
           >
-            {cancelLabel}
+            + Add variant
           </Button>
+          {/* Shared by all variant rows — the target row is set when its
+              Upload button is clicked (see variantUploadTargetRef). */}
+          <input
+            ref={variantFileInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            className="hidden"
+            onChange={(e) => {
+              handleVariantImageSelect(e.target.files?.[0]);
+              // Reset so the same file can be picked again.
+              e.target.value = "";
+            }}
+          />
+        </FormSection>
+
+        <FormSection
+          title="Description"
+          hint={description.trim() ? undefined : "Optional"}
+          open={openSections.description}
+          onToggle={() => toggleSection("description")}
+        >
+          <div>
+            <label htmlFor={`${idPrefix}description`} className="sr-only">
+              Description
+            </label>
+            <textarea
+              id={`${idPrefix}description`}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Short description for the product page"
+              rows={3}
+              className="w-full rounded-lg border border-input bg-white px-3 py-2 text-sm text-ink outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
+            />
+            {fieldErrors.description && (
+              <p className="mt-1 text-xs font-bold text-destructive">
+                {fieldErrors.description}
+              </p>
+            )}
+          </div>
+        </FormSection>
+      </div>
+
+      {/* Sticky footer — Cancel + Save always visible, never scrolled
+          away. The form-level error sits right above the buttons so a
+          failed save is seen where the tap happened. */}
+      <div className="border-t border-ink/10 bg-white px-3.5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+        {error && (
+          <p className="mb-2 text-sm font-bold text-destructive">{error}</p>
         )}
+        <div className="flex gap-2.5">
+          {onCancel && (
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={submitting}
+              onClick={requestClose}
+              className="h-11 flex-1 rounded-lg"
+            >
+              {cancelLabel}
+            </Button>
+          )}
+          <Button
+            type="submit"
+            variant="accent"
+            disabled={
+              submitting ||
+              uploading ||
+              uploadingVariant !== null ||
+              uploadingGallery
+            }
+            className="h-11 flex-[1.6] rounded-lg"
+          >
+            {submitting ? busyLabel : submitLabel}
+          </Button>
+        </div>
       </div>
     </form>
+  );
+}
+
+/** One accordion section card in the drawer form. */
+function FormSection({
+  title,
+  hint,
+  open,
+  onToggle,
+  children,
+}: {
+  title: string;
+  hint?: string;
+  open: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <section className="overflow-hidden rounded-xl border border-ink/10 bg-white">
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        className="flex w-full items-center justify-between gap-2.5 px-4 py-3 text-left"
+      >
+        <span className="font-display text-[16.5px] font-bold">{title}</span>
+        <span className="flex items-center gap-2">
+          {hint && (
+            <span className="text-[12.5px] font-bold text-muted-foreground">
+              {hint}
+            </span>
+          )}
+          <span
+            aria-hidden
+            className={`text-sm text-muted-foreground transition-transform duration-200 ${
+              open ? "rotate-180" : ""
+            }`}
+          >
+            ▾
+          </span>
+        </span>
+      </button>
+      {open && (
+        <div className="space-y-3.5 border-t border-ink/10 px-4 pt-3 pb-4">
+          {children}
+        </div>
+      )}
+    </section>
   );
 }

@@ -1,17 +1,28 @@
 "use client";
 
+import type { RefObject } from "react";
 import { useRouter } from "next/navigation";
-import { ProductFormFields, type ProductFormValues } from "./ProductFormFields";
+import {
+  ProductFormFields,
+  type ProductFormHandle,
+  type ProductFormValues,
+} from "./ProductFormFields";
 
 /**
  * Admin add-product form — a thin wrapper around the shared
  * ProductFormFields (fields + validation + photo upload live there).
- * Posts to POST /api/admin/products, then refreshes the list.
- * Styled per DESIGN.md §7: white card with rounded-[20px] corners on the
- * cream page, shadcn Button / Input / Badge, pill buttons, headings in
- * font-display.
+ * Posts to POST /api/admin/products, refreshes the list and closes
+ * the drawer. Rendered inside ProductDrawer (list-first redesign,
+ * 2026-12-14) — the drawer owns the heading and the sticky footer is
+ * part of the form.
  */
-export function AddProductForm() {
+export function AddProductForm({
+  formRef,
+  onClose,
+}: {
+  formRef?: RefObject<ProductFormHandle | null>;
+  onClose: () => void;
+}) {
   const router = useRouter();
 
   async function handleSubmit(values: ProductFormValues): Promise<string> {
@@ -26,24 +37,19 @@ export function AddProductForm() {
   }
 
   return (
-    <section className="mb-6 rounded-[20px] border border-ink/10 bg-white p-4 sm:p-6">
-      <h2 className="font-display text-xl font-extrabold tracking-[-0.02em]">
-        Add a product
-      </h2>
-      {/* <p className="mt-1 text-sm text-muted-foreground">
-        The photo should be a transparent PNG on a plain background (see
-        DESIGN.md §9) — it shows on the pastel product card.
-      </p> */}
-
-      <ProductFormFields
-        initial={{}}
-        idPrefix="ap-"
-        submitLabel="Add product"
-        busyLabel="Adding…"
-        resetOnSuccess
-        onSubmit={handleSubmit}
-        onSubmitted={() => router.refresh()}
-      />
-    </section>
+    <ProductFormFields
+      formRef={formRef}
+      initial={{}}
+      idPrefix="ap-"
+      submitLabel="Add product"
+      busyLabel="Adding…"
+      cancelLabel="Cancel"
+      onSubmit={handleSubmit}
+      onSubmitted={() => {
+        router.refresh();
+        onClose();
+      }}
+      onCancel={onClose}
+    />
   );
 }

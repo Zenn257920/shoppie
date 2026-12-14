@@ -953,3 +953,23 @@ production Neon via HTTP driver before the code push): `reviews`.
   validation stays Burmese in both modes. Myanmar mode headlines
   switch from Playfair to Baloo 2 + Noto Sans Myanmar and
   letter-spacing normalises so stacked glyphs stay intact.
+
+## 26. Admin Products drawer (added 2026-12-14 — demo approved "ကြိုက်တယ်")
+
+- **List-first:** Admin → Products renders no form — summary strip
+  (products / low-stock products / total stock), search, orange
+  "+ Add product", compact rows (thumb, name, category, variant
+  count + per-variant stock line, price, stock + low-stock badge,
+  Edit/Delete; price/stock fold into the meta line on mobile).
+- **Add/Edit = slide-over drawer** (`ProductDrawer`): 560px from the
+  right on desktop with the list dimmed behind, full-screen sheet on
+  mobile, CSS-only responsive switch. Exactly ONE form instance is
+  ever mounted — never render a form in both desktop and mobile
+  containers (the stale-twin photo overwrite, 2026-12-14).
+- **Form = accordion sections:** Basic info + Photo open by default,
+  Variants (hint "N variants") + Description collapsed; validation
+  re-opens a section containing an error. Sticky footer with
+  Cancel + orange Save always visible; form-level error sits above
+  the footer. Closing with unsaved Save-only changes confirms first
+  (auto-saved photo/gallery changes never count as unsaved).
+- Admin stays English; shop-front UI unchanged by this section.

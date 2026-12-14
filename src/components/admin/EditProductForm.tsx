@@ -1,9 +1,11 @@
 "use client";
 
+import type { RefObject } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   ProductFormFields,
+  type ProductFormHandle,
   type ProductFormValues,
 } from "./ProductFormFields";
 import type { ProductWithVariants } from "@/lib/utils";
@@ -24,9 +26,11 @@ import type { ProductWithVariants } from "@/lib/utils";
  */
 export function EditProductForm({
   product,
+  formRef,
   onClose,
 }: {
   product: ProductWithVariants;
+  formRef?: RefObject<ProductFormHandle | null>;
   onClose: () => void;
 }) {
   const router = useRouter();
@@ -95,6 +99,7 @@ export function EditProductForm({
 
   return (
     <ProductFormFields
+      formRef={formRef}
       initial={{
         name: product.name,
         description: product.description,
@@ -112,9 +117,12 @@ export function EditProductForm({
       idPrefix={`ep-${product.id}-`}
       submitLabel="Save changes"
       busyLabel="Saving…"
-      cancelLabel="Close"
+      cancelLabel="Cancel"
       onSubmit={handleSubmit}
-      onSubmitted={refreshAfterSave}
+      onSubmitted={() => {
+        refreshAfterSave();
+        onClose();
+      }}
       onCancel={onClose}
       onMainPhotoChange={handleMainPhotoChange}
       onGalleryChange={handleGalleryChange}
