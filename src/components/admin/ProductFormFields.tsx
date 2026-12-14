@@ -194,6 +194,11 @@ export function ProductFormFields({
   );
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Photo upload/save failure, shown inline under the Photo section.
+   * The form-level error line sits below the variants — far below the
+   * photo controls — so a failed upload used to look like "nothing
+   * happened, old photo still there" (Kaung, 2026-12-14). */
+  const [photoError, setPhotoError] = useState<string | null>(null);
   /** Per-field errors from the Zod schema, keyed by field ("name",
    * "basePrice", "category") or variant row ("variants.0.stock"). */
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -257,6 +262,7 @@ export function ProductFormFields({
   async function handleImageSelect(file: File | undefined) {
     if (!file) return;
     setError(null);
+    setPhotoError(null);
     setUploading(true);
     const previous = imageUrl;
     try {
@@ -270,11 +276,16 @@ export function ProductFormFields({
       if (onMainPhotoChange) {
         await onMainPhotoChange(url);
         dispatch(showToast("Photo saved"));
+      } else {
+        dispatch(showToast("Photo uploaded"));
       }
     } catch (e) {
       setImageUrl(previous);
       const message = e instanceof Error ? e.message : "Image upload failed";
       setError(message);
+      setPhotoError(
+        `Photo upload failed — the previous photo is still shown. ${message}`,
+      );
       dispatch(showErrorToast(message));
     } finally {
       setUploading(false);
@@ -283,6 +294,7 @@ export function ProductFormFields({
 
   async function handleRemoveMainPhoto() {
     const previous = imageUrl;
+    setPhotoError(null);
     setImageUrl(null);
     if (!onMainPhotoChange) return;
     setUploading(true);
@@ -294,6 +306,7 @@ export function ProductFormFields({
       const message =
         e instanceof Error ? e.message : "Could not remove the photo";
       setError(message);
+      setPhotoError(message);
       dispatch(showErrorToast(message));
     } finally {
       setUploading(false);
@@ -317,6 +330,7 @@ export function ProductFormFields({
     } catch (e) {
       const message = e instanceof Error ? e.message : "Image upload failed";
       setError(message);
+      setPhotoError(`Variant photo upload failed. ${message}`);
       dispatch(showErrorToast(message));
     } finally {
       setUploadingVariant(null);
@@ -362,6 +376,7 @@ export function ProductFormFields({
           const message =
             e instanceof Error ? e.message : "Image upload failed";
           setError(message);
+          setPhotoError(`Gallery photo upload failed. ${message}`);
           dispatch(showErrorToast(message));
         }
       }
@@ -646,9 +661,15 @@ export function ProductFormFields({
             ? " A new photo saves immediately — no need to press Save changes."
             : ""}
         </p>
+        {photoError && (
+          <p className="mt-2 text-sm font-bold text-destructive">
+            {photoError}
+          </p>
+        )}
         {imageUrl && (
           // eslint-disable-next-line @next/next/no-img-element
           <img
+            key={imageUrl}
             src={imageUrl}
             alt="Product photo preview"
             className="mt-3 h-32 w-32 rounded-[20px] bg-cream object-contain p-2"

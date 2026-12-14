@@ -5,7 +5,14 @@
 // manifest, and the logo. Everything else — HTML pages, /api/*, auth,
 // cart, checkout, orders, admin — is NEVER intercepted, so it always
 // goes to the network and no personal data is ever stored in a cache.
-const CACHE_NAME = "shoppie-static-v1";
+// Cache name is versioned: bump it whenever this file changes so the
+// activate handler purges chunks cached by the previous worker. A
+// long-lived tab (admin left open across several deploys) otherwise
+// keeps running the old JS bundle from memory/cache and behaves like
+// an old version of the shop — e.g. the 2026-12-14 admin photo bug,
+// where the edit form still showed the pre-fix "Photo uploaded"
+// badge and uploads appeared to do nothing.
+const CACHE_NAME = "shoppie-static-v2";
 const CACHE_PREFIX = "shoppie-static-";
 
 const PRECACHE_URLS = [

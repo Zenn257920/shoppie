@@ -53,20 +53,32 @@ export async function POST(req: NextRequest) {
   const key = `products/${fileName}`;
   const buffer = Buffer.from(await file.arrayBuffer());
 
-  if (isBlobConfigured()) {
-    const url = await uploadToBlob({
-      key,
-      body: buffer,
-      contentType: file.type,
-    });
-    return NextResponse.json({ url });
-  }
+  // Storage failures must come back as JSON with a readable message —
+  // an unhandled throw returns Next's HTML 500 page, the admin form's
+  // res.json() then throws a cryptic parse error, and the photo
+  // preview silently reverts to the previous photo.
+  try {
+    if (isBlobConfigured()) {
+      const url = await uploadToBlob({
+        key,
+        body: buffer,
+        contentType: file.type,
+      });
+      return NextResponse.json({ url });
+    }
 
-  console.warn(
-    "[upload-image] Vercel Blob is not configured — saving to public/uploads (dev fallback only)",
-  );
-  const dir = join(process.cwd(), "public", "uploads");
-  await mkdir(dir, { recursive: true });
-  await writeFile(join(dir, fileName), buffer);
-  return NextResponse.json({ url: `/uploads/${fileName}` });
+    console.warn(
+      "[upload-image] Vercel Blob is not configured — saving to public/uploads (dev fallback only)",
+    );
+    const dir = join(process.cwd(), "public", "uploads");
+    await mkdir(dir, { recursive: true });
+    await writeFile(join(dir, fileName), buffer);
+    return NextResponse.json({ url: `/uploads/${fileName}` });
+  } catch (e) {
+    console.error("[upload-image] storage failed", e);
+    return NextResponse.json(
+      { error: "Photo storage failed — please try uploading again" },
+      { status: 500 },
+    );
+  }
 }
