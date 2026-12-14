@@ -5,13 +5,14 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { pastels } from "./ProductCard";
 
 /**
- * Hero arc gallery (Kestrel × Lunera — DESIGN.md §22): the shop's
- * real product photos in a row — outer images shorter, inner images
- * taller, like an arc — with prev/next buttons and a 01 / 04 counter.
- * Products without a photo yet fill the remaining slots as pastel
- * panels with their first letter (same rule as the product card).
- * Nothing here is a stock or AI image: every slot comes from the
- * live product list.
+ * Hero gallery (Kestrel × Lunera — DESIGN.md §22): the shop's real
+ * product photos in a row, every image the SAME height
+ * (aspect-[3/4] — Kaung asked for equal sizes on 2026-12-14; the
+ * demo's arc stagger, outer shorter / inner taller, is retired),
+ * with prev/next buttons and a 01 / 04 counter. Products without a
+ * photo yet fill the remaining slots as pastel panels with their
+ * first letter (same rule as the product card). Nothing here is a
+ * stock or AI image: every slot comes from the live product list.
  */
 export type GallerySlot = {
   src: string | null;
@@ -32,11 +33,9 @@ export function HeroGallery({ slots }: { slots: GallerySlot[] }) {
         {visible.map((slot, i) => (
           <div
             key={`${slot.name}-${i}`}
-            className={`relative flex-1 overflow-hidden rounded-[26px] border-[3px] border-white shadow-[0_10px_30px_rgba(23,20,15,0.12)] ${
-              i === 0 || i === visible.length - 1
-                ? "aspect-[3/3.9]"
-                : "aspect-[3/4.7]"
-            } ${slot.src ? "" : pastels[slot.pastelIndex % pastels.length]}`}
+            className={`relative aspect-[3/4] flex-1 overflow-hidden rounded-[26px] border-[3px] border-white shadow-[0_10px_30px_rgba(23,20,15,0.12)] ${
+              slot.src ? "" : pastels[slot.pastelIndex % pastels.length]
+            }`}
           >
             {slot.src ? (
               // eslint-disable-next-line @next/next/no-img-element

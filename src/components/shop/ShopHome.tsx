@@ -114,7 +114,11 @@ export function ShopHome({
           Start with the{" "}
           <em className="italic text-brand">basics.</em>
         </h2>
-        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+        {/* Two columns even on mobile (2026-12-14): tiles sit side
+            by side with identical aspect boxes, so image sizes
+            match; the old full-width stacked aspect-video tiles
+            cropped portrait clothes photos hard. */}
+        <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3">
           {categories.map((c) => {
             const inCategory = products.filter((p) => p.category === c);
             const withPhoto = inCategory.find((p) => p.imageUrl);
@@ -132,7 +136,7 @@ export function ShopHome({
               >
                 <span
                   className={cn(
-                    "relative block aspect-video overflow-hidden rounded sm:aspect-[4/4.6]",
+                    "relative block aspect-[4/5] w-full overflow-hidden rounded sm:aspect-[4/4.6]",
                     withPhoto
                       ? "bg-panel"
                       : productPastel(c, 0),
@@ -152,8 +156,8 @@ export function ShopHome({
                   )}
                 </span>
                 <span className="mt-3 flex items-center justify-between gap-2">
-                  <span>
-                    <span className="block font-display text-2xl font-bold leading-tight">
+                  <span className="min-w-0">
+                    <span className="block truncate font-display text-xl font-bold leading-tight sm:text-2xl">
                       {c}
                     </span>
                     <span className="mt-0.5 block text-[12.5px] text-muted-foreground">
@@ -227,7 +231,7 @@ export function ShopHome({
         {filtered.length === 0 ? (
           <p className="py-12 text-center text-muted-foreground">
             {category === "saved"
-              ? "No saved items yet — tap SAVE on a product to keep it here."
+              ? "No saved items yet — tap the heart on a product to keep it here."
               : "No products match — try a different search."}
           </p>
         ) : (

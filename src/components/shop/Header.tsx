@@ -104,7 +104,7 @@ export function Header() {
               </Link>
             ))}
           </nav>
-          <Button asChild size="sm">
+          <Button asChild size="sm" className="px-3 sm:px-4">
             <Link href="/cart" aria-label={`Cart, ${cartCount} items`}>
               <ShoppingBag className="size-4" />
               <span className="hidden sm:inline">Cart</span>

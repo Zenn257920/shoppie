@@ -47,9 +47,13 @@ function colorHex(name: string) {
 /**
  * One product tile on the shop home page (Kestrel × Lunera —
  * DESIGN.md §22): square image with 4px corners, the နမူနာ badge as
- * a white pill on the image, category in small caps, then name left
- * (Nunito 800) and price right (Baloo 2 700) on one row, colour dots
- * + sizes/colours below, and QUICK ADD + SAVE buttons under the card.
+ * a white pill on the image, category in small caps, then name and
+ * price (stacked on mobile so the full name reads, name left +
+ * price right from sm up), colour dots + sizes/colours below, and
+ * QUICK ADD + SAVE buttons under the card. On mobile SAVE is
+ * heart-only and QUICK ADD letter-spacing tightens so both buttons
+ * fit the ~150px card in the 2-column grid (2026-12-14 fix — the
+ * wide tracking + SAVE label overflowed into the next card).
  *
  * The card itself is NOT a link any more — the buttons sit outside
  * the link, so the tile is a div with the image + info linked and the
@@ -78,7 +82,7 @@ export function ProductCard({
   const colors = [...new Set(product.variants.map((v) => v.color))];
 
   return (
-    <div>
+    <div className="flex h-full flex-col">
       <Link href={`/products/${product.id}`} className="block">
         <div
           className={`relative flex aspect-square items-center justify-center overflow-hidden rounded ${productPastel(product.category, index)}`}
@@ -103,15 +107,16 @@ export function ProductCard({
           <p className="text-[11.5px] font-extrabold uppercase tracking-[0.08em] text-muted-foreground">
             {product.category}
           </p>
-          {/* Name left, price right — one row, name truncates. (The
-              stacked layout from §5 is superseded by §22: the demo
-              was judged on a phone and the row reads fine at this
-              size because the name truncates and the price is
-              shrink-0.) */}
-          <div className="mt-0.5 flex items-baseline gap-2">
+          {/* Name + price: stacked on mobile (full name on its own
+              line, price under it — the one-row layout truncated
+              names to "Air-Lay…" in the 2-column grid, 2026-12-14),
+              name left / price right from sm up. The name reserves
+              two lines on mobile so prices align across the row;
+              the button row is mt-auto so buttons align too. */}
+          <div className="mt-0.5 flex flex-col sm:flex-row sm:items-baseline sm:gap-2">
             <h3
               title={product.name}
-              className="min-w-0 flex-1 truncate font-sans text-[16.5px] font-extrabold leading-tight text-ink"
+              className="line-clamp-2 min-h-[39px] min-w-0 flex-1 font-sans text-[15px] font-extrabold leading-snug text-ink sm:min-h-0 sm:text-[16.5px] sm:leading-tight"
             >
               {product.name}
             </h3>
@@ -149,13 +154,13 @@ export function ProductCard({
           </div>
         </div>
       </Link>
-      <div className="mt-2 flex gap-2">
+      <div className="mt-auto flex gap-2 pt-2">
         <Button
           type="button"
           size="sm"
           disabled={soldOut}
           onClick={() => setQuickAddOpen(true)}
-          className="h-11 min-h-[46px] flex-1 rounded text-xs font-extrabold uppercase tracking-[0.18em] hover:bg-brand"
+          className="h-11 min-h-[46px] min-w-0 flex-1 rounded px-1.5 text-[11px] font-extrabold uppercase tracking-[0.06em] hover:bg-brand sm:px-4 sm:text-xs sm:tracking-[0.18em]"
         >
           {soldOut ? "Sold out" : "Quick Add"}
         </Button>
@@ -164,16 +169,19 @@ export function ProductCard({
           size="sm"
           variant="secondary"
           aria-pressed={isSaved}
+          aria-label={isSaved ? "Saved" : "Save"}
           onClick={onToggleSave}
           className={cn(
-            "h-11 min-h-[46px] rounded border-[1.5px] text-xs font-extrabold uppercase tracking-[0.18em]",
+            "h-11 min-h-[46px] shrink-0 rounded border-[1.5px] px-3 text-[11px] font-extrabold uppercase tracking-[0.06em] sm:px-4 sm:text-xs sm:tracking-[0.18em]",
             isSaved
               ? "border-brand bg-brand-soft text-brand"
               : "border-ink",
           )}
         >
           <Heart className={cn("size-4", isSaved && "fill-brand text-brand")} />
-          Save
+          {/* Heart-only below sm: the SAVE label + wide tracking
+              overflowed the mobile card into its neighbour. */}
+          <span className="hidden sm:inline">Save</span>
         </Button>
       </div>
       {quickAddOpen && (

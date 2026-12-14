@@ -770,8 +770,10 @@ shop deliberately differs from the demo.
   Playfair H1 "Discover your style." ("style." italic orange), one
   subline, black pill CTA "Shop the collection →" (white circle arrow,
   turns orange on hover) + "Browse categories" text link to
-  `#categories`. Arc gallery (`HeroGallery.tsx`): the shop's real
-  product photos, outer shorter / inner taller, 26px corners, white
+  `#categories`. Gallery (`HeroGallery.tsx`): the shop's real
+  product photos, ALL the same height (`aspect-[3/4]` — amended
+  2026-12-14 at Kaung's request; the demo's arc stagger, outer
+  shorter / inner taller, is retired), 26px corners, white
   3px border, prev/next + 01/04 counter; products without a photo fill
   slots as pastel panels. No stock / AI images.
 - Stats band: hairline top/bottom, four facts — 41+ delivery areas (33
@@ -781,7 +783,10 @@ shop deliberately differs from the demo.
 - 01 / Shop by category: one tile per live category (photo of a
   product in it, or a pastel panel), name + product count, orange
   circle arrow. Tapping filters the grid below. Section
-  `id="categories"`.
+  `id="categories"`. Tiles are 2 columns even on mobile with
+  identical aspect boxes (`aspect-[4/5]`, `sm:aspect-[4/4.6]`) so
+  image sizes match side by side (amended 2026-12-14; was
+  full-width stacked `aspect-video` on mobile).
 - 02 / The everyday edit.: search + category chips (inactive = 1.5px
   ink border pill, active = black pill) + grid 2 cols mobile / 3 md /
   4 lg. Section `id="shop"`; the hero CTA and footer links use `#shop`
@@ -803,19 +808,23 @@ shop deliberately differs from the demo.
   rule (first product's name + price visible without scrolling) still
   holds, and the demo's own direction block calls the photos "square".
 - နမူနာ badge moves onto the image, top-left, white pill.
-- Below the image: category in 11.5px 800 uppercase muted; then name
-  left (Nunito 800, truncates) + price right (Baloo 2 700, shrink-0)
-  on one row — the stacked layout from §5 is superseded; the demo was
-  judged on a phone and the row reads fine because the name truncates.
-  Colour dots (13px, from a small name→hex map, neutral fallback) +
-  sizes/colours line below.
+- Below the image: category in 11.5px 800 uppercase muted; then
+  name (Nunito 800) + price (Baloo 2 700) — stacked on mobile
+  (name full width, two lines reserved, price under it) and name
+  left / price right on one row from `sm` up. (Amended 2026-12-14:
+  the one-row layout truncated mobile names to "Air-Lay…" in the
+  2-column grid.) Colour dots (13px, from a small name→hex map,
+  neutral fallback) + sizes/colours line below.
 - QUICK ADD (flex-1, black square button, 46px, 12px 800 uppercase,
   hover orange) opens a modal with the same VariantPicker as the
   product page; adding closes the modal. Sold out disables it. SAVE
   (outlined square button, heart icon) keeps the product in
   localStorage (`shoppie:saved:v1`) and adds a "Saved (n)" chip to the
   filter row; an empty saved filter says so plainly. No backend, no
-  account needed for Save.
+  account needed for Save. On mobile SAVE is heart-only and QUICK
+  ADD tracking tightens (11px, 0.06em) so both buttons fit the
+  ~150px card — the wide-tracking labelled pair overflowed into the
+  neighbouring card (fixed 2026-12-14).
 - The card is a div now, not a whole-card link — the buttons sit
   outside the link (no nested interactive elements). The tilt-on-hover
   from §5 is gone: flat editorial, no lift.
