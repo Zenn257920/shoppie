@@ -13,6 +13,7 @@ import { showErrorToast, showToast } from "@/store/uiSlice";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { useLanguage, type TranslationKey } from "@/lib/i18n";
 
 export type AuthMode = "login" | "register";
 
@@ -46,20 +47,21 @@ const formCache: {
   register?: { name: string; email: string; phone: string };
 } = {};
 
-/** Panel text per mode — the video's own words. */
+/** Panel text per mode — the video's own words, as dictionary keys
+ * so the panel follows the EN/မြန်မာ toggle. */
 const PANEL: Record<
   AuthMode,
-  { heading: string; text: string; button: string }
+  { heading: TranslationKey; text: TranslationKey; button: TranslationKey }
 > = {
   register: {
-    heading: "Welcome Back!",
-    text: "Already have an account?",
-    button: "Login",
+    heading: "auth.panelWelcomeBack",
+    text: "auth.panelHaveAccount",
+    button: "auth.panelLoginButton",
   },
   login: {
-    heading: "Hello, Welcome!",
-    text: "Don't have an account?",
-    button: "Register",
+    heading: "auth.panelHello",
+    text: "auth.panelNoAccount",
+    button: "auth.panelRegisterButton",
   },
 };
 
@@ -94,6 +96,7 @@ function AuthField({
   error?: string;
   passwordToggle?: boolean;
 }) {
+  const { t } = useLanguage();
   const [visible, setVisible] = useState(false);
   const type = passwordToggle ? (visible ? "text" : "password") : props.type;
   return (
@@ -107,7 +110,7 @@ function AuthField({
         {passwordToggle ? (
           <button
             type="button"
-            aria-label={visible ? "Hide password" : "Show password"}
+            aria-label={visible ? t("auth.hidePassword") : t("auth.showPassword")}
             aria-pressed={visible}
             onClick={() => setVisible((v) => !v)}
             className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-ink focus-visible:outline-2 focus-visible:outline-ink"
@@ -133,6 +136,7 @@ function AuthField({
 }
 
 function LoginForm({ next }: { next?: string }) {
+  const { t } = useLanguage();
   const router = useRouter();
   const dispatch = useDispatch();
   const [email, setEmail] = useState(() => formCache.login?.email ?? "");
@@ -172,12 +176,12 @@ function LoginForm({ next }: { next?: string }) {
     const { error } = await signIn.email(parsed.data);
     setLoading(false);
     if (error) {
-      const message = error.message ?? "Login failed";
+      const message = error.message ?? t("auth.loginFailed");
       setError(message);
       dispatch(showErrorToast(message));
       return;
     }
-    dispatch(showToast("Logged in"));
+    dispatch(showToast(t("toast.loggedIn")));
     router.push(next ?? "/");
     router.refresh();
   }
@@ -188,8 +192,8 @@ function LoginForm({ next }: { next?: string }) {
         icon={Mail}
         type="email"
         id="login-email"
-        placeholder="Email"
-        aria-label="Email"
+        placeholder={t("auth.email")}
+        aria-label={t("auth.email")}
         value={email}
         onChange={(e) => {
           setEmail(e.target.value);
@@ -203,8 +207,8 @@ function LoginForm({ next }: { next?: string }) {
         type="password"
         passwordToggle
         id="login-password"
-        placeholder="Password"
-        aria-label="Password"
+        placeholder={t("auth.password")}
+        aria-label={t("auth.password")}
         value={password}
         onChange={(e) => {
           setPassword(e.target.value);
@@ -214,18 +218,19 @@ function LoginForm({ next }: { next?: string }) {
       />
       <p className="text-right">
         <Link href="/forgot-password" className="text-sm font-bold underline">
-          Forgot password?
+          {t("auth.forgotPassword")}
         </Link>
       </p>
       {error && <p className="text-sm font-bold text-destructive">{error}</p>}
       <Button type="submit" size="lg" className="w-full" disabled={loading}>
-        {loading ? "Logging in…" : "Log in"}
+        {loading ? t("auth.loggingIn") : t("auth.logIn")}
       </Button>
     </form>
   );
 }
 
 function RegisterForm({ next }: { next?: string }) {
+  const { t } = useLanguage();
   const router = useRouter();
   const dispatch = useDispatch();
   const [name, setName] = useState(() => formCache.register?.name ?? "");
@@ -273,12 +278,12 @@ function RegisterForm({ next }: { next?: string }) {
     const { error } = await signUp.email(parsed.data);
     setLoading(false);
     if (error) {
-      const message = error.message ?? "Registration failed";
+      const message = error.message ?? t("auth.registrationFailed");
       setError(message);
       dispatch(showErrorToast(message));
       return;
     }
-    dispatch(showToast("Account created"));
+    dispatch(showToast(t("toast.accountCreated")));
     router.push(next ?? "/");
     router.refresh();
   }
@@ -288,8 +293,8 @@ function RegisterForm({ next }: { next?: string }) {
       <AuthField
         icon={User}
         id="register-name"
-        placeholder="Name"
-        aria-label="Name"
+        placeholder={t("auth.name")}
+        aria-label={t("auth.name")}
         value={name}
         onChange={(e) => {
           setName(e.target.value);
@@ -302,8 +307,8 @@ function RegisterForm({ next }: { next?: string }) {
         icon={Mail}
         type="email"
         id="register-email"
-        placeholder="Email"
-        aria-label="Email"
+        placeholder={t("auth.email")}
+        aria-label={t("auth.email")}
         value={email}
         onChange={(e) => {
           setEmail(e.target.value);
@@ -315,8 +320,8 @@ function RegisterForm({ next }: { next?: string }) {
       <AuthField
         icon={Phone}
         id="register-phone"
-        placeholder="Phone (optional)"
-        aria-label="Phone (optional)"
+        placeholder={t("auth.phoneOptional")}
+        aria-label={t("auth.phoneOptional")}
         value={phone}
         inputMode="tel"
         onChange={(e) => {
@@ -331,8 +336,8 @@ function RegisterForm({ next }: { next?: string }) {
         type="password"
         passwordToggle
         id="register-password"
-        placeholder="Password"
-        aria-label="Password"
+        placeholder={t("auth.password")}
+        aria-label={t("auth.password")}
         value={password}
         minLength={8}
         onChange={(e) => {
@@ -343,7 +348,7 @@ function RegisterForm({ next }: { next?: string }) {
       />
       {error && <p className="text-sm font-bold text-destructive">{error}</p>}
       <Button type="submit" size="lg" className="w-full" disabled={loading}>
-        {loading ? "Creating account…" : "Register"}
+        {loading ? t("auth.creatingAccount") : t("auth.register")}
       </Button>
     </form>
   );
@@ -360,6 +365,7 @@ function FormSide({
   active: boolean;
   children: React.ReactNode;
 }) {
+  const { t } = useLanguage();
   const isRegister = mode === "register";
   return (
     <motion.div
@@ -380,7 +386,7 @@ function FormSide({
       <div className="flex h-full items-center justify-center px-6 py-10 md:px-10">
         <div className="w-full max-w-[360px]">
           <h1 className="mb-6 font-display text-4xl font-extrabold tracking-[-0.02em]">
-            {isRegister ? "Registration" : "Login"}
+            {isRegister ? t("auth.registerHeading") : t("auth.loginHeading")}
           </h1>
           {/* Disabled while inactive so hidden fields can't be tabbed to. */}
           <fieldset disabled={!active} className="contents">
@@ -399,6 +405,7 @@ export default function AuthCard({
   mode: AuthMode;
   next?: string;
 }) {
+  const { t } = useLanguage();
   const router = useRouter();
   const other: AuthMode = mode === "login" ? "register" : "login";
   const panel = PANEL[mode];
@@ -425,7 +432,7 @@ export default function AuthCard({
           purpose — on a phone the card + form below must stay reachable
           without the brand block pushing them off-screen. */}
       <div className="mb-5 text-center">
-        <Link href="/" aria-label="shoppie — browse products">
+        <Link href="/" aria-label={t("auth.browseAria")}>
           <Image
             src="/shoppie-logo.png"
             alt="shoppie"
@@ -436,28 +443,28 @@ export default function AuthCard({
           />
         </Link>
         <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
-          နေ့စဉ်ဝတ် အဝတ်အစားနဲ့ ကလေးဝတ် တီရှပ်တွေကို အွန်လိုင်းကနေ ဝယ်ယူနိုင်တဲ့ဆိုင်
+          {t("auth.intro")}
         </p>
         <Link
           href="/"
           className="mt-1 inline-block text-sm font-bold underline"
         >
-          Browse products
+          {t("auth.browseProducts")}
         </Link>
       </div>
       <div className="relative flex flex-col overflow-hidden rounded-[30px] bg-white shadow-[0_20px_60px_rgba(23,20,15,0.15)] md:block md:h-[550px]">
         {/* Mobile: compact ink banner on top with the toggle button. */}
         <div className="bg-ink px-6 py-7 text-center text-cream md:hidden">
           <h2 className="font-display text-2xl font-extrabold tracking-[-0.02em]">
-            {panel.heading}
+            {t(panel.heading)}
           </h2>
-          <p className="mt-1 text-sm text-cream/80">{panel.text}</p>
+          <p className="mt-1 text-sm text-cream/80">{t(panel.text)}</p>
           <Button
             variant="secondary"
             onClick={toggle}
             className="mt-4 border-cream/70 bg-transparent text-cream hover:bg-cream/10 hover:text-cream"
           >
-            {panel.button}
+            {t(panel.button)}
           </Button>
         </div>
 
@@ -496,15 +503,15 @@ export default function AuthCard({
             className="px-8 text-center text-cream"
           >
             <h2 className="font-display text-3xl font-extrabold tracking-[-0.02em]">
-              {panel.heading}
+              {t(panel.heading)}
             </h2>
-            <p className="mt-3 text-sm text-cream/80">{panel.text}</p>
+            <p className="mt-3 text-sm text-cream/80">{t(panel.text)}</p>
             <Button
               variant="secondary"
               onClick={toggle}
               className="mt-6 h-11 border-cream/70 bg-transparent px-8 text-cream hover:bg-cream/10 hover:text-cream"
             >
-              {panel.button}
+              {t(panel.button)}
             </Button>
           </motion.div>
         </motion.div>

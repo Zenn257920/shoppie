@@ -7,6 +7,7 @@ import { ProductCard, productPastel } from "./ProductCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { useLanguage } from "@/lib/i18n";
 
 /** localStorage key for the SAVE toggle on product cards. */
 const SAVED_KEY = "shoppie:saved:v1";
@@ -46,6 +47,7 @@ export function ShopHome({
   products: ProductWithVariants[];
   initialCategory?: string;
 }) {
+  const { t } = useLanguage();
   const [search, setSearch] = useState("");
   const [savedIds, setSavedIds] = useState<string[]>(() => readSaved());
   const categories = useMemo(
@@ -109,10 +111,10 @@ export function ShopHome({
           product photo (or a pastel panel) and the product count.
           Tapping a tile filters the grid below. */}
       <section id="categories" className="mt-12 scroll-mt-24">
-        <Eyebrow index="01" label="Shop by category" />
+        <Eyebrow index="01" label={t("home.categoriesEyebrow")} />
         <h2 className="mt-2 font-serif text-[clamp(34px,5vw,52px)] font-semibold leading-tight">
-          Start with the{" "}
-          <em className="italic text-brand">basics.</em>
+          {t("home.categoriesTitleA")}
+          <em className="italic text-brand">{t("home.categoriesTitleAccent")}</em>
         </h2>
         {/* Two columns even on mobile (2026-12-14): tiles sit side
             by side with identical aspect boxes, so image sizes
@@ -161,8 +163,12 @@ export function ShopHome({
                       {c}
                     </span>
                     <span className="mt-0.5 block text-[12.5px] text-muted-foreground">
-                      {inCategory.length}{" "}
-                      {inCategory.length === 1 ? "product" : "products"}
+                      {t(
+                        inCategory.length === 1
+                          ? "home.productCountOne"
+                          : "home.productCountMany",
+                        { count: inCategory.length },
+                      )}
                     </span>
                   </span>
                   <span className="flex size-[38px] shrink-0 items-center justify-center rounded-full bg-brand text-white transition-colors group-hover:bg-brand-deep">
@@ -179,9 +185,10 @@ export function ShopHome({
       <section id="shop" className="mt-12 scroll-mt-24">
         <div className="mb-4 flex items-end justify-between gap-4">
           <div>
-            <Eyebrow index="02" label="The most reached for" />
+            <Eyebrow index="02" label={t("home.editEyebrow")} />
             <h2 className="mt-2 font-serif text-[clamp(34px,5vw,52px)] font-semibold leading-tight">
-              The <em className="italic text-brand">everyday edit.</em>
+              {t("home.editTitleA")}
+              <em className="italic text-brand">{t("home.editTitleAccent")}</em>
             </h2>
           </div>
           <button
@@ -192,7 +199,7 @@ export function ShopHome({
             }}
             className="hidden shrink-0 pb-1 text-sm font-bold underline decoration-brand decoration-2 underline-offset-4 sm:block"
           >
-            View all
+            {t("home.viewAll")}
           </button>
         </div>
         <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -200,14 +207,14 @@ export function ShopHome({
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search products…"
+            placeholder={t("home.searchPlaceholder")}
             className="flex-1"
           />
           {/* Mobile: one horizontally scrolling row of pills (no wrap, no
               page overflow, hidden scrollbar). Desktop: pills wrap. */}
           <div
             className="flex flex-nowrap gap-2 overflow-x-auto pb-1 [scrollbar-width:none] sm:flex-wrap sm:overflow-visible sm:pb-0 [&::-webkit-scrollbar]:hidden"
-            aria-label="Category filter"
+            aria-label={t("home.categoryFilterAria")}
           >
             {chips.map((c) => (
               <Button
@@ -220,9 +227,9 @@ export function ShopHome({
                 className="shrink-0 border-[1.5px] border-ink"
               >
                 {c === "all"
-                  ? "All categories"
+                  ? t("home.allCategories")
                   : c === "saved"
-                    ? `Saved (${savedIds.length})`
+                    ? t("home.savedChip", { count: savedIds.length })
                     : c}
               </Button>
             ))}
@@ -230,9 +237,7 @@ export function ShopHome({
         </div>
         {filtered.length === 0 ? (
           <p className="py-12 text-center text-muted-foreground">
-            {category === "saved"
-              ? "No saved items yet — tap the heart on a product to keep it here."
-              : "No products match — try a different search."}
+            {category === "saved" ? t("home.noSaved") : t("home.noMatch")}
           </p>
         ) : (
           <div className="grid grid-cols-2 gap-x-[26px] gap-y-[18px] md:grid-cols-3 lg:grid-cols-4">

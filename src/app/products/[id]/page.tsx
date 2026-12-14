@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getCachedProduct, getCachedProducts } from "@/lib/shop-cache";
 import { ProductDetail, RelatedProducts } from "@/components/shop/ProductDetail";
+import { ProductReviews } from "@/components/shop/ProductReviews";
 import { SHOP_NAME, SHOP_URL } from "@/lib/constants";
 import { formatKs, type ProductWithVariants } from "@/lib/utils";
 
@@ -150,6 +151,7 @@ export default async function ProductPage({
         dangerouslySetInnerHTML={{ __html: productJsonLd(product) }}
       />
       <ProductDetail product={product} />
+      <ProductReviews productId={product.id} />
       <RelatedProducts products={related} />
     </>
   );

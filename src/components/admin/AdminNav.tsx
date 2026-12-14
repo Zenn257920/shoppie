@@ -7,6 +7,7 @@ import {
   LayoutDashboard,
   Package,
   ShoppingBag,
+  Star,
   TicketPercent,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -16,6 +17,7 @@ const NAV_ITEMS = [
   { href: "/admin/products", label: "Products", icon: Package, exact: false },
   { href: "/admin/orders", label: "Orders", icon: ShoppingBag, exact: false },
   { href: "/admin/promo-codes", label: "Promo codes", icon: TicketPercent, exact: false },
+  { href: "/admin/reviews", label: "Reviews", icon: Star, exact: false },
 ];
 
 /**

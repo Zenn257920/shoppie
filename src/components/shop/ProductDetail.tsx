@@ -8,17 +8,14 @@ import {
   type ProductWithVariants,
   type VariantRow,
 } from "@/lib/utils";
-import {
-  DELIVERY_FEE_PER_ORDER_KYATS,
-  OTHER_CITIES_ETA,
-  YANGON_CITY_ETA,
-} from "@/lib/delivery-zones";
+import { DELIVERY_FEE_PER_ORDER_KYATS } from "@/lib/delivery-zones";
 import { SHOP_NAME, SHOP_URL } from "@/lib/constants";
 import { showErrorToast, showToast } from "@/store/uiSlice";
 import { VariantPicker } from "@/components/shop/VariantPicker";
 import { ProductCard, productPastel } from "@/components/shop/ProductCard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useLanguage } from "@/lib/i18n";
 
 /**
  * Product detail: the main image follows the picked variant.
@@ -38,6 +35,7 @@ import { Button } from "@/components/ui/button";
  * thumbnail. No gallery = exactly the single-image rendering.
  */
 export function ProductDetail({ product }: { product: ProductWithVariants }) {
+  const { t } = useLanguage();
   const dispatch = useDispatch();
   const [selectedVariant, setSelectedVariant] = useState<VariantRow | null>(
     null,
@@ -92,7 +90,11 @@ export function ProductDetail({ product }: { product: ProductWithVariants }) {
       try {
         await navigator.share({
           title: product.name,
-          text: `${product.name} — ${price} at ${SHOP_NAME}`,
+          text: t("detail.shareText", {
+            name: product.name,
+            price,
+            shop: SHOP_NAME,
+          }),
           url,
         });
         return;
@@ -103,9 +105,9 @@ export function ProductDetail({ product }: { product: ProductWithVariants }) {
     }
     try {
       await navigator.clipboard.writeText(url);
-      dispatch(showToast("Link copied"));
+      dispatch(showToast(t("toast.linkCopied")));
     } catch {
-      dispatch(showErrorToast("Could not copy the link"));
+      dispatch(showErrorToast(t("toast.linkCopyFailed")));
     }
   }
 
@@ -130,14 +132,14 @@ export function ProductDetail({ product }: { product: ProductWithVariants }) {
             product.name.charAt(0)
           )}
           {showingSample && (
-            <Badge className="absolute left-3 top-3">နမူနာ ပုံ</Badge>
+            <Badge className="absolute left-3 top-3">{t("detail.samplePhoto")}</Badge>
           )}
         </div>
         {thumbnailImages.length > 1 && (
           <div
             className="mt-3 flex gap-2 overflow-x-auto pb-1"
             role="group"
-            aria-label={`${product.name} photos`}
+            aria-label={t("detail.photosAria", { name: product.name })}
           >
             {thumbnailImages.map((url, index) => {
               const isActive = displayImage === url;
@@ -146,7 +148,11 @@ export function ProductDetail({ product }: { product: ProductWithVariants }) {
                   key={url}
                   type="button"
                   onClick={() => setManualImage(url)}
-                  aria-label={`Show photo ${index + 1} of ${thumbnailImages.length} for ${product.name}`}
+                  aria-label={t("detail.showPhotoAria", {
+                    index: index + 1,
+                    total: thumbnailImages.length,
+                    name: product.name,
+                  })}
                   aria-pressed={isActive}
                   className={`h-16 w-16 shrink-0 overflow-hidden rounded border-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-20 sm:w-20 ${productPastel(product.category, 0)} ${
                     isActive
@@ -167,15 +173,18 @@ export function ProductDetail({ product }: { product: ProductWithVariants }) {
         )}
         {showingSample && (
           <p className="mt-2 text-sm text-muted-foreground">
-            ဒီပုံက နမူနာပါ — {selectedVariant?.color} အရောင်ရဲ့ ပုံအစစ်
-            မဟုတ်ပါ။
+            {t("detail.sampleCaption", {
+              color: selectedVariant?.color ?? "",
+            })}
           </p>
         )}
       </div>
       <div>
         <div className="flex items-start gap-2">
           <h1 className="font-serif text-2xl font-semibold">{product.name}</h1>
-          {product.isSample && <Badge className="shrink-0">နမူနာ</Badge>}
+          {product.isSample && (
+            <Badge className="shrink-0">{t("card.sample")}</Badge>
+          )}
         </div>
         <p className="mt-1 text-sm text-muted-foreground">{product.category}</p>
         <div className="mt-3 flex items-center justify-between gap-3">
@@ -185,11 +194,11 @@ export function ProductDetail({ product }: { product: ProductWithVariants }) {
             size="sm"
             variant="secondary"
             onClick={handleShare}
-            aria-label={`Share ${product.name}`}
+            aria-label={t("detail.shareAria", { name: product.name })}
             className="shrink-0 border-[1.5px] border-ink"
           >
             <Share2 />
-            Share
+            {t("detail.share")}
           </Button>
         </div>
         {product.description && (
@@ -197,17 +206,19 @@ export function ProductDetail({ product }: { product: ProductWithVariants }) {
         )}
         <p className="mt-2 text-sm text-muted-foreground">
           {product.totalStock > 0
-            ? `${product.totalStock} in stock`
-            : "Out of stock"}
+            ? t("detail.inStock", { count: product.totalStock })
+            : t("detail.outOfStock")}
         </p>
         {/* Delivery fee + ETA, before checkout (DESIGN.md §19): the
             fee is per order, never per item. No zone is picked on a
             product page yet, so both ETAs are shown roughly — never a
             promise for an unlisted area. */}
         <p className="mt-2 text-sm text-muted-foreground">
-          ပို့ခ တစ်အော်ဒါ {formatKs(DELIVERY_FEE_PER_ORDER_KYATS)} ·{" "}
-          ရန်ကုန်မြို့တွင်း {YANGON_CITY_ETA}၊ အခြားမြို့ကြီးများ{" "}
-          {OTHER_CITIES_ETA}
+          {t("detail.deliveryLine", {
+            fee: formatKs(DELIVERY_FEE_PER_ORDER_KYATS),
+            yangonEta: t("delivery.etaYangon"),
+            otherEta: t("delivery.etaOther"),
+          })}
         </p>
         <VariantPicker
           product={product}
@@ -248,6 +259,7 @@ export function RelatedProducts({
 }: {
   products: ProductWithVariants[];
 }) {
+  const { t } = useLanguage();
   const [savedIds, setSavedIds] = useState<string[]>([]);
 
   // Saved ids live in localStorage only — read after mount so the
@@ -274,12 +286,13 @@ export function RelatedProducts({
   if (products.length === 0) return null;
 
   return (
-    <section className="mt-14" aria-label="Related products">
+    <section className="mt-14" aria-label={t("related.aria")}>
       <p className="text-xs font-extrabold uppercase tracking-[0.22em] text-muted-foreground">
-        <span className="text-brand">01</span> / Keep browsing
+        <span className="text-brand">01</span> / {t("related.eyebrow")}
       </p>
       <h2 className="mt-2 font-serif text-[clamp(28px,4vw,40px)] font-semibold leading-tight">
-        You may also <em className="italic text-brand">like.</em>
+        {t("related.titleA")}
+        <em className="italic text-brand">{t("related.titleAccent")}</em>
       </h2>
       <div className="mt-6 grid grid-cols-2 gap-x-[26px] gap-y-[18px] md:grid-cols-3 lg:grid-cols-4">
         {products.map((p, index) => (

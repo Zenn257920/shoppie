@@ -1,6 +1,7 @@
 "use client";
 
 import { formatKs } from "@/lib/utils";
+import { useLanguage } from "@/lib/i18n";
 import {
   DELIVERY_ZONES,
   OTHER_AREA_ID,
@@ -33,6 +34,7 @@ export function DeliveryZoneSelect({
   value: string | null;
   onChange: (value: string) => void;
 }) {
+  const { t } = useLanguage();
   const zone = getDeliveryZone(value);
   const isOther = value === OTHER_AREA_ID;
   return (
@@ -41,15 +43,15 @@ export function DeliveryZoneSelect({
         htmlFor="delivery-zone"
         className="mb-1 block text-sm font-medium"
       >
-        ပို့မည့်ဒေသ
+        {t("zone.label")}
       </label>
       <Select value={value ?? undefined} onValueChange={onChange}>
-        <SelectTrigger id="delivery-zone" aria-label="ပို့မည့်ဒေသ">
-          <SelectValue placeholder="ပို့မည့်ဒေသ ရွေးပါ" />
+        <SelectTrigger id="delivery-zone" aria-label={t("zone.label")}>
+          <SelectValue placeholder={t("zone.placeholder")} />
         </SelectTrigger>
         <SelectContent>
           <SelectGroup>
-            <SelectLabel>ရန်ကုန်မြို့တွင်း</SelectLabel>
+            <SelectLabel>{t("zone.yangonGroup")}</SelectLabel>
             {DELIVERY_ZONES.filter((z) => z.group === "yangon").map((z) => (
               <SelectItem key={z.id} value={z.id}>
                 {z.name} ({z.nameEn})
@@ -57,7 +59,7 @@ export function DeliveryZoneSelect({
             ))}
           </SelectGroup>
           <SelectGroup>
-            <SelectLabel>အခြားမြို့ကြီးများ</SelectLabel>
+            <SelectLabel>{t("zone.citiesGroup")}</SelectLabel>
             {DELIVERY_ZONES.filter((z) => z.group === "city").map((z) => (
               <SelectItem key={z.id} value={z.id}>
                 {z.name} ({z.nameEn})
@@ -65,9 +67,9 @@ export function DeliveryZoneSelect({
             ))}
           </SelectGroup>
           <SelectGroup>
-            <SelectLabel>အခြားဒေသ</SelectLabel>
+            <SelectLabel>{t("zone.otherGroup")}</SelectLabel>
             <SelectItem value={OTHER_AREA_ID}>
-              အခြားဒေသ (စာရင်းတွင်မပါသော)
+              {t("zone.otherOption")}
             </SelectItem>
           </SelectGroup>
         </SelectContent>
@@ -78,19 +80,27 @@ export function DeliveryZoneSelect({
               wrapped the ETA mid-phrase ("…၁ ပတ် / အတွင်း") in the
               narrow cart aside, even on desktop. */}
           <span className="whitespace-nowrap">
-            ပို့ခ {formatKs(zone.feeKyats)}
+            {t("zone.fee", { fee: formatKs(zone.feeKyats) })}
           </span>
-          <span className="block">{zone.eta}</span>
+          {/* ETA from t(), not zone.eta — the config strings are
+              Burmese-only, so EN mode needs its own pair. */}
+          <span className="block">
+            {t(
+              zone.group === "yangon"
+                ? "delivery.etaYangon"
+                : "delivery.etaOther",
+            )}
+          </span>
         </p>
       )}
       {!zone && !isOther && (
         <p className="mt-2 text-sm text-muted-foreground">
-          ပို့ခတွက်ရန် ပို့မည့်ဒေသကို ရွေးပါ
+          {t("zone.pickToSeeFee")}
         </p>
       )}
       {isOther && (
         <p className="mt-2 text-sm font-bold text-destructive">
-          ဤဒေသသို့ လောလောဆယ် မပို့ဆောင်နိုင်သေးပါ။
+          {t("zone.undeliverable")}
         </p>
       )}
     </div>

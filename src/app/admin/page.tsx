@@ -5,8 +5,10 @@ import { db } from "@/db";
 import { orders } from "@/db/schema";
 import { getAdminDashboardData } from "@/lib/admin-cache";
 import { PAYMENT_PROOF_REQUIRED } from "@/lib/constants";
+import { getSalesData } from "@/lib/sales";
 import { formatKs } from "@/lib/utils";
 import { RecentOrdersTable } from "@/components/admin/RecentOrdersTable";
+import { SalesChart } from "@/components/admin/SalesChart";
 
 export const dynamic = "force-dynamic";
 
@@ -43,8 +45,10 @@ async function getProofPendingCount(): Promise<number> {
 
 /** Admin dashboard: stats + the latest orders at a glance. */
 export default async function AdminDashboard() {
-  const [{ productCount, orderCount, pendingCount, revenue, recentOrders }, proofPendingCount] =
-    await Promise.all([getAdminDashboardData(), getProofPendingCount()]);
+  // Sales data is fetched fresh on every load (see src/lib/sales.ts) —
+  // no dashboard cache, so the chart always shows current numbers.
+  const [{ productCount, orderCount, pendingCount, revenue, recentOrders }, proofPendingCount, salesData] =
+    await Promise.all([getAdminDashboardData(), getProofPendingCount(), getSalesData()]);
 
   const stats: {
     label: string;
@@ -135,6 +139,8 @@ export default async function AdminDashboard() {
           );
         })}
       </div>
+
+      <SalesChart data={salesData} />
 
       <section className="mt-8">
         <div className="mb-3 flex items-center justify-between gap-2">

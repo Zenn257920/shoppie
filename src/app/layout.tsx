@@ -4,6 +4,7 @@ import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 import { Providers } from "@/store/Providers";
 import { AuthGate } from "@/components/shop/AuthGate";
+import { LanguageProvider } from "@/lib/i18n";
 import { ServiceWorkerRegister } from "@/components/shop/ServiceWorkerRegister";
 import { SHOP_NAME, SHOP_URL } from "@/lib/constants";
 
@@ -87,9 +88,11 @@ export default function RootLayout({
       <body
         className={`${baloo.variable} ${nunito.variable} ${myanmar.variable} ${playfair.variable} antialiased`}
       >
-        <Providers>
-          <AuthGate>{children}</AuthGate>
-        </Providers>
+        <LanguageProvider>
+          <Providers>
+            <AuthGate>{children}</AuthGate>
+          </Providers>
+        </LanguageProvider>
         <Analytics />
         <ServiceWorkerRegister />
       </body>

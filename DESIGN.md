@@ -927,3 +927,29 @@ applied to production Neon via HTTP driver before the code push):
   the dialog says to contact the shop for the refund (no refund
   timing promised). Confirmed/delivering/delivered orders cannot
   be cancelled by the customer.
+
+## 25. Enhancement batch 3 (added 2026-12-14 — Kaung: "အကုန်လုပ်")
+
+Migration `drizzle/0007_batch3_reviews.sql` (additive, applied to
+production Neon via HTTP driver before the code push): `reviews`.
+
+- **Reviews:** logged-in users only, one review per user per product
+  (resubmit edits + resets to `pending`), star rating 1–5 + optional
+  text ≤1000 chars. Public only after admin approval (Admin →
+  Reviews: approve/reject/delete); §10 stands — no seeded/fake
+  reviews, empty state says so. "Verified buyer" badge is computed
+  at read time from a delivered order containing the product, never
+  stored. Product detail shows average + count only when approved
+  reviews exist.
+- **Admin sales chart:** dashboard section, last 30 days by Yangon
+  date, non-cancelled orders, revenue = order totals incl. delivery
+  fee (basis stated in UI), custom SVG bars (orange, today ink),
+  today/7-day/30-day summary, top products by quantity. Fresh query
+  per load, no cache, no chart dependency.
+- **EN/မြန်မာ toggle:** customer-facing site only (admin stays
+  English), dictionary in `src/lib/i18n.tsx`, header pill toggle,
+  persisted in localStorage `shoppie-lang`, default English.
+  Product data/prices/metadata/emails untranslated; checkout
+  validation stays Burmese in both modes. Myanmar mode headlines
+  switch from Playfair to Baloo 2 + Noto Sans Myanmar and
+  letter-spacing normalises so stacked glyphs stay intact.

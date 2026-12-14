@@ -50,6 +50,13 @@
       "when": 1797259301786,
       "tag": "0006_batch2_gallery_promo_cancel",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797260138355,
+      "tag": "0007_batch3_reviews",
+      "breakpoints": true
     }
   ]
 }

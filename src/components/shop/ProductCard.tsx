@@ -7,6 +7,7 @@ import { formatKs, type ProductWithVariants } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { QuickAddModal } from "./QuickAddModal";
 import { cn } from "@/lib/utils";
+import { useLanguage } from "@/lib/i18n";
 
 export const pastels = ["bg-lemon", "bg-blueberry", "bg-pistachio", "bg-strawberry", "bg-apricot"];
 export function productPastel(category: string, index: number) {
@@ -72,6 +73,7 @@ export function ProductCard({
   isSaved?: boolean;
   onToggleSave?: () => void;
 }) {
+  const { t } = useLanguage();
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const price =
     product.minPrice === product.maxPrice
@@ -99,7 +101,7 @@ export function ProductCard({
           )}
           {product.isSample && (
             <span className="absolute left-2 top-2 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-ink">
-              နမူနာ
+              {t("card.sample")}
             </span>
           )}
         </div>
@@ -122,23 +124,23 @@ export function ProductCard({
             </h3>
             <p
               className="shrink-0 font-display text-[16.5px] font-bold leading-tight text-ink"
-              aria-label={soldOut ? "Sold out" : price}
-              title={soldOut ? "Sold out" : price}
+              aria-label={soldOut ? t("card.soldOut") : price}
+              title={soldOut ? t("card.soldOut") : price}
             >
               {soldOut
-                ? "Sold out"
+                ? t("card.soldOut")
                 : product.minPrice === product.maxPrice
                   ? price
                   : (
                     <>
-                      <span className="sm:hidden">From {formatKs(product.minPrice)}</span>
+                      <span className="sm:hidden">{t("card.from", { price: formatKs(product.minPrice) })}</span>
                       <span className="hidden sm:inline">{price}</span>
                     </>
                   )}
             </p>
           </div>
           <div className="mt-1 flex items-center gap-1.5 text-[13px] text-muted-foreground">
-            <span className="flex shrink-0 gap-1" aria-label={`Colours: ${colors.join(", ")}`}>
+            <span className="flex shrink-0 gap-1" aria-label={t("card.coloursAria", { colours: colors.join(", ") })}>
               {colors.map((c) => (
                 <span
                   key={c}
@@ -162,14 +164,14 @@ export function ProductCard({
           onClick={() => setQuickAddOpen(true)}
           className="h-11 min-h-[46px] min-w-0 flex-1 rounded px-1.5 text-[11px] font-extrabold uppercase tracking-[0.06em] hover:bg-brand sm:px-4 sm:text-xs sm:tracking-[0.18em]"
         >
-          {soldOut ? "Sold out" : "Quick Add"}
+          {soldOut ? t("card.soldOut") : t("card.quickAdd")}
         </Button>
         <Button
           type="button"
           size="sm"
           variant="secondary"
           aria-pressed={isSaved}
-          aria-label={isSaved ? "Saved" : "Save"}
+          aria-label={isSaved ? t("card.saved") : t("card.save")}
           onClick={onToggleSave}
           className={cn(
             "h-11 min-h-[46px] shrink-0 rounded border-[1.5px] px-3 text-[11px] font-extrabold uppercase tracking-[0.06em] sm:px-4 sm:text-xs sm:tracking-[0.18em]",
@@ -181,7 +183,7 @@ export function ProductCard({
           <Heart className={cn("size-4", isSaved && "fill-brand text-brand")} />
           {/* Heart-only below sm: the SAVE label + wide tracking
               overflowed the mobile card into its neighbour. */}
-          <span className="hidden sm:inline">Save</span>
+          <span className="hidden sm:inline">{t("card.save")}</span>
         </Button>
       </div>
       {quickAddOpen && (

@@ -1,9 +1,10 @@
+"use client";
+
 import { formatKs } from "@/lib/utils";
+import { useLanguage } from "@/lib/i18n";
 import {
   DELIVERY_FEE_PER_ORDER_KYATS,
-  OTHER_CITIES_ETA,
   OTHER_MAJOR_CITIES,
-  YANGON_CITY_ETA,
   YANGON_CITY_TOWNSHIPS,
 } from "@/lib/delivery-zones";
 import {
@@ -24,21 +25,22 @@ import {
  * (Kaung, 2026-12-05): proof verified within 1 hour of upload; full
  * refund if the order cannot be delivered (DESIGN.md §18/§19).
  *
- * Language: Burmese — this is explanatory text for Myanmar buyers.
- * Method names (KBZPay / WavePay / COD) stay as-is.
+ * Language: EN/မြန်မာ via t() — Burmese was the original copy and
+ * stays verbatim in MY mode. Method names (KBZPay / WavePay / COD)
+ * stay as-is.
  */
 export function DeliveryInfo() {
+  const { lang, t } = useLanguage();
   return (
     <section
-      aria-label="Delivery information"
+      aria-label={t("delivery.aria")}
       className="rounded border border-ink/10 bg-surface p-4 text-sm"
     >
       <h2 className="font-serif text-base font-semibold">
-        ပို့ဆောင်မှု
+        {t("delivery.title")}
       </h2>
       <p className="mt-2 text-muted-foreground">
-        ပို့ဆောင်နိုင်တဲ့ ဒေသ — ရန်ကုန်မြို့တွင်း (
-        {YANGON_CITY_TOWNSHIPS.length} မြို့နယ်)
+        {t("delivery.areas", { count: YANGON_CITY_TOWNSHIPS.length })}
       </p>
       {/* The 8 other cities as chips — each city is one unbreakable
           unit, so a name never splits across lines on a narrow phone.
@@ -46,14 +48,14 @@ export function DeliveryInfo() {
           mid-word on mobile (Kaung's screenshot, 2026-12-05). */}
       <ul
         className="mt-2 flex flex-wrap gap-1.5"
-        aria-label="အခြားမြို့ကြီးများ"
+        aria-label={t("delivery.otherCities")}
       >
         {OTHER_MAJOR_CITIES.map((c) => (
           <li
             key={c.id}
             className="whitespace-nowrap rounded-full border border-ink/10 bg-cream px-2.5 py-1 text-xs font-bold text-ink"
           >
-            {c.name}
+            {lang === "en" ? c.nameEn : c.name}
           </li>
         ))}
       </ul>
@@ -66,22 +68,24 @@ export function DeliveryInfo() {
           at spaces. */}
       <ul className="mt-3 space-y-2 text-muted-foreground">
         <li className="flex flex-col gap-0.5">
-          <span>ပို့ခ</span>
+          <span>{t("delivery.feeLabel")}</span>
           <span className="font-bold text-ink">
-            တစ်အော်ဒါ {formatKs(DELIVERY_FEE_PER_ORDER_KYATS)}
+            {t("delivery.feeValue", {
+              fee: formatKs(DELIVERY_FEE_PER_ORDER_KYATS),
+            })}
           </span>
         </li>
         <li className="flex flex-col gap-0.5">
-          <span>ကြာချိန် — ရန်ကုန်မြို့တွင်း</span>
-          <span className="font-bold text-ink">{YANGON_CITY_ETA}</span>
+          <span>{t("delivery.etaYangonLabel")}</span>
+          <span className="font-bold text-ink">{t("delivery.etaYangon")}</span>
         </li>
         <li className="flex flex-col gap-0.5">
-          <span>ကြာချိန် — အခြားမြို့ကြီးများ</span>
-          <span className="font-bold text-ink">{OTHER_CITIES_ETA}</span>
+          <span>{t("delivery.etaOtherLabel")}</span>
+          <span className="font-bold text-ink">{t("delivery.etaOther")}</span>
         </li>
       </ul>
       <p className="mt-2 text-xs text-muted-foreground">
-        အော်ဒါတင်ပြီးနောက် ဆိုင်က အတည်ပြုပေးပါမည်။
+        {t("delivery.confirmNote")}
       </p>
     </section>
   );
@@ -101,43 +105,32 @@ export function PrepaidPaymentExplainer({
   method: Extract<PaymentMethod, "kbzpay" | "wavepay">;
   total: number;
 }) {
+  const { t } = useLanguage();
   return (
     <div className="mb-4 rounded border border-ink/10 bg-surface p-4 text-sm">
       <p className="font-bold">
-        {PAYMENT_METHOD_LABELS[method]} ဖြင့် ငွေပေးချေခြင်း
+        {t("prepaid.title", { method: PAYMENT_METHOD_LABELS[method] })}
       </p>
       <ol className="mt-2 list-decimal space-y-1 pl-5 text-muted-foreground">
         <li>
-          စုစုပေါင်း {formatKs(total)} ကို {WALLET_PAYMENT_RECIPIENT} (
-          <a
-            className="font-bold text-ink underline"
-            href={`tel:${WALLET_PAYMENT_PHONE}`}
-          >
-            {WALLET_PAYMENT_PHONE}
-          </a>
-          ) သို့ လွှဲပါ။
+          {t("prepaid.step1", {
+            total: formatKs(total),
+            recipient: WALLET_PAYMENT_RECIPIENT,
+            phone: WALLET_PAYMENT_PHONE,
+          })}
         </li>
-        <li>
-          လွှဲပြီးကြောင်း screenshot ကို အောက်တွင် တင်ပါ (JPG / PNG /
-          WebP, {MAX_PROOF_FILE_MB} MB အထိ)။
-        </li>
-        <li>Admin က screenshot ကို စစ်ဆေးပြီး အော်ဒါကို အတည်ပြုပါမည်။</li>
+        <li>{t("prepaid.step2", { maxMb: MAX_PROOF_FILE_MB })}</li>
+        <li>{t("prepaid.step3")}</li>
       </ol>
       <p className="mt-2 text-muted-foreground">
-        ငွေလွှဲအတည်ပြုချိန် —{" "}
-        <span className="font-bold text-ink">proof တင်ပြီးနောက် ၁ နာရီအတွင်း</span>
+        {t("prepaid.verifyLabel")}{" "}
+        <span className="font-bold text-ink">{t("prepaid.verifyValue")}</span>
       </p>
       <p className="mt-1 text-muted-foreground">
-        ငွေပြန်အမ်းခြင်း —{" "}
-        <span className="font-bold text-ink">အော်ဒါမပို့နိုင်ပါက ပေးထားတဲ့ငွေ အပြည့်ပြန်အမ်းမည်</span>။
-        ဆိုင်ကို{" "}
-        <a
-          className="font-bold text-ink underline"
-          href={`tel:${WALLET_PAYMENT_PHONE}`}
-        >
-          {WALLET_PAYMENT_PHONE}
-        </a>{" "}
-        သို့ ဆက်သွယ်ပါ။
+        {t("prepaid.refundLabel")}{" "}
+        <span className="font-bold text-ink">{t("prepaid.refundValue")}</span>
+        {". "}
+        {t("prepaid.refundContact", { phone: WALLET_PAYMENT_PHONE })}
       </p>
     </div>
   );

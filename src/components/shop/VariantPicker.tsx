@@ -14,6 +14,7 @@ import {
 import { addToCart } from "@/store/cartSlice";
 import { showErrorToast, showToast } from "@/store/uiSlice";
 import { Button } from "@/components/ui/button";
+import { useLanguage } from "@/lib/i18n";
 
 /**
  * Size / color picker + quantity + Add to Cart on the product page.
@@ -46,6 +47,7 @@ export function VariantPicker({
    * closes itself). Not called for the guest → login redirect. */
   onAdded?: () => void;
 }) {
+  const { t } = useLanguage();
   const dispatch = useDispatch();
   const router = useRouter();
   const { data: session } = useSession();
@@ -95,7 +97,7 @@ export function VariantPicker({
     // page after signing in (the item is NOT auto-added — they tap
     // Add to cart again). The cart itself is untouched.
     if (!session?.user) {
-      dispatch(showErrorToast("Please log in to shop"));
+      dispatch(showErrorToast(t("toast.logInToShop")));
       router.push(`/login?next=${encodeURIComponent(`/products/${product.id}`)}`);
       return;
     }
@@ -114,14 +116,22 @@ export function VariantPicker({
         quantity,
       }),
     );
-    dispatch(showToast(`${product.name} (${size}, ${color}) added to cart`));
+    dispatch(
+      showToast(
+        t("toast.addedToCart", {
+          name: product.name,
+          size: size ?? "",
+          color: color ?? "",
+        }),
+      ),
+    );
     onAdded?.();
   }
 
   return (
     <div className="mt-6 space-y-4">
       <div>
-        <p className="mb-2 text-sm font-medium">Size</p>
+        <p className="mb-2 text-sm font-medium">{t("picker.size")}</p>
         <div className="flex flex-wrap gap-2">
           {sizes.map((s) => {
             const inStock = product.variants.some(
@@ -145,7 +155,7 @@ export function VariantPicker({
       </div>
 
       <div>
-        <p className="mb-2 text-sm font-medium">Color</p>
+        <p className="mb-2 text-sm font-medium">{t("picker.color")}</p>
         <div className="flex flex-wrap gap-2">
           {colors.map((c) => {
             // Before a size is picked, every colour is simply
@@ -158,10 +168,10 @@ export function VariantPicker({
             const label = !size
               ? c
               : outOfStock
-                ? `${c} · Out of stock`
+                ? t("picker.outOfStockSuffix", { color: c })
                 : notMade
-                  ? `${c} · Not in this size`
-                  : `${c} (${v!.stock} left)`;
+                  ? t("picker.notInSizeSuffix", { color: c })
+                  : t("picker.leftSuffix", { color: c, stock: v!.stock });
             return (
               <Button
                 key={c}
@@ -173,9 +183,9 @@ export function VariantPicker({
                 aria-disabled={disabled}
                 title={
                   outOfStock
-                    ? `${c} is out of stock in size ${size}`
+                    ? t("picker.outOfStockTitle", { color: c, size })
                     : notMade
-                      ? `${c} is not made in size ${size}`
+                      ? t("picker.notMadeTitle", { color: c, size })
                       : undefined
                 }
                 onClick={() => setColor(c)}
@@ -194,7 +204,7 @@ export function VariantPicker({
             variant="secondary"
             size="icon"
             disabled={quantity <= 1}
-            aria-label="Decrease quantity"
+            aria-label={t("picker.decreaseQty")}
             onClick={() => setQuantity((q) => Math.max(1, q - 1))}
           >
             <Minus />
@@ -204,7 +214,7 @@ export function VariantPicker({
             type="button"
             variant="secondary"
             size="icon"
-            aria-label="Increase quantity"
+            aria-label={t("picker.increaseQty")}
             onClick={() =>
               setQuantity((q) =>
                 Math.min(selected ? selected.stock : 99, q + 1),
@@ -225,10 +235,10 @@ export function VariantPicker({
         disabled={!selected || selected.stock <= 0}
       >
         {!selected
-          ? "Choose size and color"
+          ? t("picker.choose")
           : selected.stock <= 0
-            ? "Out of stock"
-            : "Add to cart"}
+            ? t("picker.outOfStock")
+            : t("picker.addToCart")}
       </Button>
     </div>
   );

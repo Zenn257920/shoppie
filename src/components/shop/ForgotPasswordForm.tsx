@@ -5,6 +5,7 @@ import Link from "next/link";
 import { requestPasswordReset } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useLanguage } from "@/lib/i18n";
 
 /**
  * Forgot password — ask for the account email, send the reset link.
@@ -16,6 +17,7 @@ import { Input } from "@/components/ui/input";
  * single-use.
  */
 export function ForgotPasswordForm() {
+  const { t } = useLanguage();
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
   const [sending, setSending] = useState(false);
@@ -42,17 +44,14 @@ export function ForgotPasswordForm() {
     return (
       <div className="text-center">
         <h1 className="font-display text-2xl font-extrabold tracking-[-0.02em]">
-          Check your email
+          {t("forgot.sentTitle")}
         </h1>
-        <p className="mt-3 text-muted-foreground">
-          If an account exists for this email, a reset link is on its
-          way — it expires in 1 hour and can only be used once.
-        </p>
+        <p className="mt-3 text-muted-foreground">{t("forgot.sentBody")}</p>
         <Link
           href="/login"
           className="mt-6 inline-block text-sm font-bold underline"
         >
-          Back to login
+          {t("auth.backToLogin")}
         </Link>
       </div>
     );
@@ -61,27 +60,24 @@ export function ForgotPasswordForm() {
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-4">
       <h1 className="font-display text-2xl font-extrabold tracking-[-0.02em]">
-        Forgot password?
+        {t("forgot.title")}
       </h1>
-      <p className="text-sm text-muted-foreground">
-        Enter the email you signed up with and we will send you a link
-        to choose a new password.
-      </p>
+      <p className="text-sm text-muted-foreground">{t("forgot.body")}</p>
       <Input
         type="email"
         id="forgot-email"
-        placeholder="Email"
-        aria-label="Email"
+        placeholder={t("auth.email")}
+        aria-label={t("auth.email")}
         value={email}
         onChange={(e) => setEmail(e.target.value)}
         className="h-12 rounded-lg border-transparent bg-muted text-base"
       />
       <Button type="submit" size="lg" className="w-full" disabled={sending}>
-        {sending ? "Sending…" : "Send reset link"}
+        {sending ? t("forgot.sending") : t("forgot.send")}
       </Button>
       <p className="text-center">
         <Link href="/login" className="text-sm font-bold underline">
-          Back to login
+          {t("auth.backToLogin")}
         </Link>
       </p>
     </form>

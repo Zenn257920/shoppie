@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useDispatch, useSelector } from "react-redux";
 import { Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
 import { formatKs } from "@/lib/utils";
+import { useLanguage } from "@/lib/i18n";
 import {
   OTHER_AREA_ID,
   getDeliveryZone,
@@ -35,25 +36,25 @@ import {
 /** The empty-cart state — also the first paint before the cart hydrates
  * (see the mounted gate below). */
 function EmptyCart() {
+  const { t } = useLanguage();
   return (
     <div className="py-16 text-center">
       <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-full bg-lemon text-ink">
         <ShoppingBag className="size-7" />
       </div>
       <h1 className="font-serif text-2xl font-semibold">
-        Your cart is empty
+        {t("cart.emptyTitle")}
       </h1>
-      <p className="mt-2 text-muted-foreground">
-        Browse the shop and add something you like.
-      </p>
+      <p className="mt-2 text-muted-foreground">{t("cart.emptyBody")}</p>
       <Button asChild className="mt-6">
-        <Link href="/">Continue shopping</Link>
+        <Link href="/">{t("common.continueShopping")}</Link>
       </Button>
     </div>
   );
 }
 
 export default function CartPage() {
+  const { t } = useLanguage();
   const items = useSelector(selectCartItems);
   const itemCount = useSelector(selectCartCount);
   const subtotal = useSelector(selectCartTotal);
@@ -84,11 +85,12 @@ export default function CartPage() {
   return (
     <div>
       <h1 className="mb-1 font-serif text-2xl font-semibold">
-        Cart ({itemCount} {itemCount === 1 ? "item" : "items"})
+        {t(itemCount === 1 ? "cart.titleOne" : "cart.titleMany", {
+          count: itemCount,
+        })}
       </h1>
       <p className="mb-6 text-sm text-muted-foreground">
-        Review your items, then check out — pay by Cash on Delivery,
-        KBZPay or WavePay.
+        {t("cart.subtitle")}
       </p>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_320px] lg:items-start">
@@ -115,7 +117,11 @@ export default function CartPage() {
               <div className="min-w-0 flex-1">
                 <p className="truncate font-bold">{item.productName}</p>
                 <p className="text-sm text-muted-foreground">
-                  {item.size} · {item.color} · {formatKs(item.price)} each
+                  {t("cart.each", {
+                    size: item.size,
+                    color: item.color,
+                    price: formatKs(item.price),
+                  })}
                 </p>
                 <div className="mt-2 flex items-center gap-2">
                   <Button
@@ -123,7 +129,7 @@ export default function CartPage() {
                     variant="secondary"
                     size="icon"
                     disabled={item.quantity <= 1}
-                    aria-label="Decrease quantity"
+                    aria-label={t("picker.decreaseQty")}
                     onClick={() =>
                       dispatch(
                         setQuantity({
@@ -142,7 +148,7 @@ export default function CartPage() {
                     type="button"
                     variant="secondary"
                     size="icon"
-                    aria-label="Increase quantity"
+                    aria-label={t("picker.increaseQty")}
                     onClick={() =>
                       dispatch(
                         setQuantity({
@@ -171,7 +177,7 @@ export default function CartPage() {
                   onClick={() => dispatch(removeFromCart(item.variantId))}
                 >
                   <Trash2 />
-                  Remove
+                  {t("cart.remove")}
                 </Button>
               </div>
             </li>
@@ -180,7 +186,7 @@ export default function CartPage() {
 
         <aside className="rounded border border-ink/10 bg-surface p-5 lg:sticky lg:top-24">
           <h2 className="font-serif text-lg font-semibold">
-            Summary
+            {t("summary.title")}
           </h2>
           {/* Delivery area first — the fee and total below depend on it.
               The choice is kept in the cart state, so checkout picks it
@@ -194,28 +200,32 @@ export default function CartPage() {
           <div className="mt-3 space-y-2 text-sm">
             <p className="flex justify-between">
               <span className="text-muted-foreground">
-                Subtotal ({itemCount} {itemCount === 1 ? "item" : "items"})
+                {t(
+                  itemCount === 1
+                    ? "summary.subtotalOne"
+                    : "summary.subtotalMany",
+                  { count: itemCount },
+                )}
               </span>
               <span className="font-bold">{formatKs(subtotal)}</span>
             </p>
             <p className="flex justify-between">
-              <span className="text-muted-foreground">Delivery</span>
+              <span className="text-muted-foreground">{t("summary.delivery")}</span>
               <span className="font-bold">
                 {zone
                   ? formatKs(deliveryFee)
                   : isOtherArea
-                    ? "မပို့ဆောင်နိုင်ပါ"
-                    : "ပို့မည့်ဒေသ ရွေးပါ"}
+                    ? t("summary.undeliverable")
+                    : t("summary.pickArea")}
               </span>
             </p>
             <p className="flex justify-between border-t border-ink/10 pt-3 text-base font-bold">
-              <span>Total</span>
+              <span>{t("summary.total")}</span>
               <span>{formatKs(total)}</span>
             </p>
             {!zone && !isOtherArea && (
               <p className="text-xs text-muted-foreground">
-                စုစုပေါင်းတွင် ပို့ခ မပါသေးပါ — ပို့မည့်ဒေသ ရွေးပြီးမှ
-                ပို့ခ ပေါင်းပါမည်။
+                {t("summary.feeNotIncluded")}
               </p>
             )}
           </div>
@@ -228,11 +238,11 @@ export default function CartPage() {
           </div>
           {isOtherArea ? (
             <Button className="mt-5 w-full" size="lg" disabled>
-              Checkout
+              {t("cart.checkout")}
             </Button>
           ) : (
             <Button asChild className="mt-5 w-full" size="lg">
-              <Link href="/checkout">Checkout</Link>
+              <Link href="/checkout">{t("cart.checkout")}</Link>
             </Button>
           )}
           <Button
@@ -241,7 +251,7 @@ export default function CartPage() {
             className="mt-2 w-full"
             onClick={() => dispatch(clearCart())}
           >
-            Clear cart
+            {t("cart.clear")}
           </Button>
         </aside>
       </div>

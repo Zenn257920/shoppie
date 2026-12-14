@@ -83,7 +83,29 @@
 body {
   background: var(--background);
   color: var(--foreground);
+  /* --font-sans already stacks Nunito -> Noto Sans Myanmar, so
+     Burmese glyphs fall back correctly in both language modes. */
   font-family: var(--font-sans);
+}
+
+/* Myanmar mode: Playfair has no Burmese glyphs, so serif headlines
+   switch to the Baloo 2 / Noto Sans Myanmar stack (data-lang is set
+   by LanguageProvider in src/lib/i18n.tsx). The h1/h2/h3 rule below
+   and the .font-serif utility both resolve through --font-serif,
+   but the utility is generated from @theme, so override both the
+   variable and the utility class directly. */
+html[data-lang="my"] {
+  --font-serif: var(--font-baloo), var(--font-myanmar), sans-serif;
+}
+html[data-lang="my"] .font-serif {
+  font-family: var(--font-baloo), var(--font-myanmar), sans-serif;
+}
+
+/* Myanmar script must not be letter-spaced — the wide tracking on
+   nav/eyebrow/button labels (an English editorial treatment) pulls
+   stacked Burmese glyphs apart. Normal spacing in MY mode only. */
+html[data-lang="my"] body * {
+  letter-spacing: normal !important;
 }
 
 /* No horizontal page scroll on phones — a stray fixed width must never

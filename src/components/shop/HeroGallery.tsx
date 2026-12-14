@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { pastels } from "./ProductCard";
+import { useLanguage } from "@/lib/i18n";
 
 /**
  * Hero gallery (Kestrel × Lunera — DESIGN.md §22): the shop's real
@@ -22,6 +23,7 @@ export type GallerySlot = {
 };
 
 export function HeroGallery({ slots }: { slots: GallerySlot[] }) {
+  const { t } = useLanguage();
   const [offset, setOffset] = useState(0);
   if (slots.length === 0) return null;
   const n = slots.length;
@@ -55,7 +57,7 @@ export function HeroGallery({ slots }: { slots: GallerySlot[] }) {
       <div className="mt-4 flex items-center justify-center gap-3">
         <button
           type="button"
-          aria-label="Previous photos"
+          aria-label={t("gallery.prev")}
           onClick={() => setOffset((o) => (o - 1 + n) % n)}
           className="flex size-10 items-center justify-center rounded-full border border-line bg-surface text-ink transition-colors hover:border-ink"
         >
@@ -67,7 +69,7 @@ export function HeroGallery({ slots }: { slots: GallerySlot[] }) {
         </span>
         <button
           type="button"
-          aria-label="Next photos"
+          aria-label={t("gallery.next")}
           onClick={() => setOffset((o) => (o + 1) % n)}
           className="flex size-10 items-center justify-center rounded-full border border-line bg-surface text-ink transition-colors hover:border-ink"
         >

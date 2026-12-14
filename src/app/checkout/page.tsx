@@ -9,7 +9,6 @@ import { useSession } from "@/lib/auth-client";
 import {
   AVAILABLE_PAYMENT_METHODS,
   PAYMENT_METHODS,
-  PAYMENT_METHOD_LABELS,
   PAYMENT_PROOF_REQUIRED,
   type PaymentMethod,
 } from "@/lib/constants";
@@ -18,6 +17,7 @@ import {
   getDeliveryZone,
 } from "@/lib/delivery-zones";
 import { formatKs } from "@/lib/utils";
+import { useLanguage } from "@/lib/i18n";
 import { checkoutSchema } from "@/lib/checkout-schema";
 import {
   DeliveryInfo,
@@ -54,18 +54,20 @@ type CheckoutDraft = {
 /** The empty-cart state — also the first paint before the cart hydrates
  * (see the mounted gate in CheckoutPage). */
 function EmptyCart() {
+  const { t } = useLanguage();
   return (
     <div className="py-12 text-center">
-      <p className="text-muted-foreground">ခြင်းတောင်းထဲတွင် ပစ္စည်း မရှိပါ။</p>
+      <p className="text-muted-foreground">{t("checkout.empty")}</p>
       <Button asChild className="mt-4">
-        <Link href="/">Continue shopping</Link>
+        <Link href="/">{t("common.continueShopping")}</Link>
       </Button>
     </div>
   );
 }
 
 function CheckoutLoading() {
-  return <div aria-label="Loading checkout" className="space-y-4">
+  const { t } = useLanguage();
+  return <div aria-label={t("checkout.loadingAria")} className="space-y-4">
     <Skeleton className="h-8 w-40" />
     {[0, 1, 2].map((i) => <Skeleton key={i} className="h-11 w-full rounded-full" />)}
     <Skeleton className="h-24 w-full rounded" />
@@ -80,6 +82,7 @@ function CheckoutLoading() {
  * need a payment proof screenshot.
  */
 export default function CheckoutPage() {
+  const { t } = useLanguage();
   const router = useRouter();
   const dispatch = useDispatch();
   const queryClient = useQueryClient();
@@ -414,7 +417,7 @@ export default function CheckoutPage() {
       }
       dispatch(clearCart());
       await queryClient.invalidateQueries({ queryKey: ["my-orders", session?.user?.id] });
-      dispatch(showToast("Order placed!"));
+      dispatch(showToast(t("checkout.placedTitle")));
       setPlacedOrderId(json.order.id as string);
     } catch (err) {
       const message =
@@ -443,20 +446,24 @@ export default function CheckoutPage() {
   if (placedOrderId) {
     return (
       <div className="py-8 text-center">
-        <h1 className="font-serif text-2xl font-semibold">Order placed!</h1>
+        <h1 className="font-serif text-2xl font-semibold">
+          {t("checkout.placedTitle")}
+        </h1>
         <p className="mt-2 text-muted-foreground">
-          Your order is <strong>pending</strong> — the shop will confirm it
-          soon.
+          {t("checkout.placedBodyA")}
+          <strong>{t("checkout.placedPending")}</strong>
+          {t("checkout.placedBodyB")}
         </p>
         <p className="mt-4 text-sm text-muted-foreground">
-          Order ID: <span className="font-mono">{placedOrderId}</span>
+          {t("checkout.orderId")}{" "}
+          <span className="font-mono">{placedOrderId}</span>
         </p>
         <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:justify-center">
           <Button asChild className="w-full sm:w-auto">
-            <Link href="/orders">View my orders</Link>
+            <Link href="/orders">{t("checkout.viewOrders")}</Link>
           </Button>
           <Button asChild variant="secondary" className="w-full sm:w-auto">
-            <Link href="/">Continue shopping</Link>
+            <Link href="/">{t("common.continueShopping")}</Link>
           </Button>
         </div>
       </div>
@@ -469,7 +476,7 @@ export default function CheckoutPage() {
 
   return (
     <div>
-      <h1 className="mb-4 font-serif text-2xl font-semibold">Checkout</h1>
+      <h1 className="mb-4 font-serif text-2xl font-semibold">{t("checkout.title")}</h1>
       {/* Delivery areas / fee / time, before any money moves. */}
       <div className="mb-4">
         <DeliveryInfo />
@@ -481,15 +488,15 @@ export default function CheckoutPage() {
             summary reads the live cart, so editing the cart and coming
             back updates it (and the total) automatically. */}
         <section
-          aria-label="Order summary"
+          aria-label={t("checkout.orderSummary")}
           className="rounded border border-ink/10 bg-surface p-4"
         >
           <div className="mb-3 flex items-center justify-between gap-2">
             <h2 className="font-serif text-lg font-semibold">
-              Order summary
+              {t("checkout.orderSummary")}
             </h2>
             <Link href="/cart" className="text-sm font-bold underline">
-              Edit cart
+              {t("checkout.editCart")}
             </Link>
           </div>
           <ul className="space-y-3">
@@ -512,8 +519,12 @@ export default function CheckoutPage() {
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-bold">{item.productName}</p>
                   <p className="text-sm text-muted-foreground">
-                    {item.size} · {item.color} · {formatKs(item.price)} each
-                    × {item.quantity}
+                    {t("checkout.eachQty", {
+                      size: item.size,
+                      color: item.color,
+                      price: formatKs(item.price),
+                      quantity: item.quantity,
+                    })}
                   </p>
                 </div>
                 <p className="shrink-0 font-display font-extrabold">
@@ -539,10 +550,10 @@ export default function CheckoutPage() {
               fee never changes. */}
           <div className="mt-4 border-t border-ink/10 pt-3">
             {appliedPromo ? (
-              <p className="mb-1 text-sm font-medium">ပရိုမိုကုဒ်</p>
+              <p className="mb-1 text-sm font-medium">{t("promo.label")}</p>
             ) : (
               <label htmlFor="checkout-promo" className="mb-1 block text-sm font-medium">
-                ပရိုမိုကုဒ်
+                {t("promo.label")}
               </label>
             )}
             {appliedPromo ? (
@@ -550,9 +561,7 @@ export default function CheckoutPage() {
                 <span className="rounded-full bg-brand-soft px-3 py-1.5 text-sm font-bold text-brand-deep">
                   {appliedPromo.code}
                 </span>
-                <span className="text-sm font-bold">
-                  ပရိုမိုကုဒ် အသုံးပြုပြီးပါပြီ
-                </span>
+                <span className="text-sm font-bold">{t("promo.applied")}</span>
                 <Button
                   type="button"
                   variant="secondary"
@@ -560,7 +569,7 @@ export default function CheckoutPage() {
                   onClick={handleRemovePromo}
                   className="ml-auto"
                 >
-                  ဖယ်ရှားရန်
+                  {t("promo.remove")}
                 </Button>
               </div>
             ) : (
@@ -580,7 +589,7 @@ export default function CheckoutPage() {
                       void handleApplyPromo();
                     }
                   }}
-                  placeholder="ပရိုမိုကုဒ် ထည့်ပါ"
+                  placeholder={t("promo.placeholder")}
                   autoCapitalize="characters"
                   autoCorrect="off"
                   className="min-w-0 flex-1"
@@ -592,7 +601,7 @@ export default function CheckoutPage() {
                   disabled={applyingPromo || promoInput.trim() === ""}
                   className="shrink-0"
                 >
-                  {applyingPromo ? "စစ်ဆေးနေသည်…" : "အသုံးပြုရန်"}
+                  {applyingPromo ? t("promo.checking") : t("promo.apply")}
                 </Button>
               </div>
             )}
@@ -602,47 +611,49 @@ export default function CheckoutPage() {
               </p>
             )}
             <p className="mt-1 text-xs text-muted-foreground">
-              လျှော့စျေးသည် ပစ္စည်းတန်ဖိုးအတွက်သာ ဖြစ်ပြီး ပို့ခ မပြောင်းလဲပါ။
+              {t("promo.note")}
             </p>
           </div>
           <div className="mt-3 space-y-1 text-sm">
             <p className="flex justify-between">
-              <span>Items ({items.length})</span>
+              <span>{t("checkout.items", { count: items.length })}</span>
               <span>{formatKs(subtotal)}</span>
             </p>
             {appliedPromo && discount > 0 && (
               <p className="flex justify-between font-bold text-brand-deep">
-                <span>ပရိုမိုကုဒ် ({appliedPromo.code})</span>
+                <span>{t("promo.line", { code: appliedPromo.code })}</span>
                 <span>−{formatKs(discount)}</span>
               </p>
             )}
             <p className="flex justify-between">
-              <span>Delivery</span>
+              <span>{t("summary.delivery")}</span>
               <span>
                 {zone
                   ? formatKs(deliveryFee)
                   : isOtherArea
-                    ? "မပို့ဆောင်နိုင်ပါ"
-                    : "ပို့မည့်ဒေသ ရွေးပါ"}
+                    ? t("summary.undeliverable")
+                    : t("summary.pickArea")}
               </span>
             </p>
             <p className="flex justify-between border-t border-ink/10 pt-2 font-bold">
-              <span>Total</span>
+              <span>{t("summary.total")}</span>
               <span>
                 {deliverable
                   ? formatKs(total)
-                  : `${formatKs(subtotal - discount)} (ပို့ခ မပါ)`}
+                  : t("checkout.totalNoFee", {
+                      amount: formatKs(subtotal - discount),
+                    })}
               </span>
             </p>
           </div>
           {isOtherArea && (
             <p className="mt-2 text-sm font-bold text-destructive">
-              ဤဒေသသို့ လောလောဆယ် မပို့ဆောင်နိုင်သေးပါ။
+              {t("zone.undeliverable")}
             </p>
           )}
         </section>
         <div>
-          <label htmlFor="checkout-name" className="mb-1 block text-sm font-medium">Name</label>
+          <label htmlFor="checkout-name" className="mb-1 block text-sm font-medium">{t("checkout.name")}</label>
           <Input
             id="checkout-name"
             value={name}
@@ -659,7 +670,7 @@ export default function CheckoutPage() {
           )}
         </div>
         <div>
-          <label htmlFor="checkout-phone" className="mb-1 block text-sm font-medium">Phone</label>
+          <label htmlFor="checkout-phone" className="mb-1 block text-sm font-medium">{t("checkout.phone")}</label>
           <Input
             id="checkout-phone"
             value={phone}
@@ -679,7 +690,7 @@ export default function CheckoutPage() {
         </div>
         <div>
           <label htmlFor="checkout-address" className="mb-1 block text-sm font-medium">
-            Delivery address
+            {t("checkout.address")}
           </label>
           <textarea
             id="checkout-address"
@@ -690,7 +701,7 @@ export default function CheckoutPage() {
               clearFieldError("deliveryAddress");
             }}
             rows={3}
-            placeholder="Street, ward, township, city"
+            placeholder={t("checkout.addressPlaceholder")}
             className="w-full rounded border border-ink/15 bg-surface px-3 py-2"
           />
           {fieldErrors.deliveryAddress && (
@@ -705,7 +716,7 @@ export default function CheckoutPage() {
             so the buyer reviews the order first. */}
         {!isOtherArea && (
           <div>
-            <p className="mb-2 text-sm font-medium">Payment method</p>
+            <p className="mb-2 text-sm font-medium">{t("checkout.paymentMethod")}</p>
           <div className="flex flex-wrap gap-2">
             {PAYMENT_METHODS.map((m) => (
               <label
@@ -729,13 +740,13 @@ export default function CheckoutPage() {
                   }}
                   className="sr-only"
                 />
-                {PAYMENT_METHOD_LABELS[m]}{!AVAILABLE_PAYMENT_METHODS.includes(m) && " (coming soon)"}
+                {t(`pay.${m}`)}{!AVAILABLE_PAYMENT_METHODS.includes(m) && t("checkout.comingSoon")}
               </label>
             ))}
           </div>
           {!needsProof && (
             <p className="mt-2 text-sm text-muted-foreground">
-              Cash on Delivery — ပစ္စည်းရောက်မှ ငွေပေးချေပါ။
+              {t("checkout.codNote")}
             </p>
           )}
           </div>
@@ -753,7 +764,7 @@ export default function CheckoutPage() {
               total={total}
             />
             <label htmlFor="checkout-proof" className="mb-1 block text-sm font-medium">
-              Payment proof (screenshot)
+              {t("checkout.proofLabel")}
             </label>
             <input
               id="checkout-proof"
@@ -774,14 +785,13 @@ export default function CheckoutPage() {
               </p>
             )}
             <p className="mt-1 text-xs text-muted-foreground">
-              Upload the KBZPay / WavePay transfer screenshot.
+              {t("checkout.proofHint")}
             </p>
           </div>
         )}
         {needsProof && !deliverable && (
           <p className="text-sm text-muted-foreground">
-            ငွေလွှဲအချက်အလက်ကို ပို့မည့်ဒေသ ရွေးပြီးမှ ပြပါမည် — လွှဲရမည့်
-            ပမာဏတွင် ပို့ခ ပါဝင်ပါသည်။
+            {t("checkout.proofAfterZone")}
           </p>
         )}
         {error && <p className="text-sm font-bold text-destructive">{error}</p>}
@@ -792,12 +802,12 @@ export default function CheckoutPage() {
           disabled={placing || !deliverable}
         >
           {placing
-            ? "Placing order…"
+            ? t("checkout.placing")
             : deliverable
-              ? `Place order — ${formatKs(total)}`
+              ? t("checkout.placeOrder", { total: formatKs(total) })
               : isOtherArea
-                ? "Not deliverable to this area"
-                : "Choose a delivery area"}
+                ? t("checkout.notDeliverable")
+                : t("checkout.chooseArea")}
         </Button>
       </form>
     </div>

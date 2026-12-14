@@ -12,7 +12,12 @@ import {
   type FilterFn,
   type Row,
 } from "@tanstack/react-table";
-import { ORDER_STATUS_LABELS, type OrderStatus } from "@/lib/constants";
+import {
+  ORDER_STATUS_LABELS,
+  type OrderStatus,
+  type PaymentMethod,
+} from "@/lib/constants";
+import { useLanguage, type TranslateFn } from "@/lib/i18n";
 import { formatKs, variantPrice } from "@/lib/utils";
 import type { OrderWithItems } from "@/lib/types";
 import { useSession } from "@/lib/auth-client";
@@ -26,7 +31,34 @@ import {
   DataTable,
   sortableHeader,
 } from "@/components/ui/data-table";
-import { OrderStatusBadge } from "@/components/ui/order-status-badge";
+import { Badge } from "@/components/ui/badge";
+
+/** Status badge colours — same mapping as ui/order-status-badge
+ * (DESIGN.md §13), rendered locally here so the label can go
+ * through t() for the EN/မြန်မာ toggle. Admin keeps the shared
+ * component (English). */
+const STATUS_BADGE_CLASS: Record<OrderStatus, string> = {
+  pending: "bg-yellow-100 text-yellow-800",
+  confirmed: "bg-blue-100 text-blue-800",
+  delivering: "bg-orange-100 text-orange-800",
+  delivered: "bg-green-100 text-green-800",
+  cancelled: "bg-red-100 text-red-800",
+};
+
+function StatusBadge({ status, t }: { status: string; t: TranslateFn }) {
+  const known = status in STATUS_BADGE_CLASS;
+  return (
+    <Badge
+      className={
+        known
+          ? STATUS_BADGE_CLASS[status as OrderStatus]
+          : "bg-muted text-muted-foreground"
+      }
+    >
+      {known ? t(`status.${status as OrderStatus}`) : status}
+    </Badge>
+  );
+}
 
 /** Global search: order id, product names, payment method, status. */
 const myOrdersFilterFn: FilterFn<OrderWithItems> = (row, _columnId, query) => {
@@ -52,6 +84,7 @@ const myOrdersFilterFn: FilterFn<OrderWithItems> = (row, _columnId, query) => {
  * Mobile cards are the same table rows — search and sort apply on
  * mobile too. */
 export default function OrdersPage() {
+  const { t } = useLanguage();
   const router = useRouter();
   const dispatch = useDispatch();
   const cartItems = useSelector(selectCartItems);
@@ -93,7 +126,7 @@ export default function OrdersPage() {
           await refetchProducts();
         if (productsError || !products) {
           dispatch(
-            showErrorToast("Could not check current stock — please try again"),
+            showErrorToast(t("toast.reorderStockCheckFailed")),
           );
           return;
         }
@@ -158,23 +191,38 @@ export default function OrdersPage() {
           dispatch(
             showErrorToast(
               skipped === 0 && capped > 0
-                ? "Your cart already holds all available stock for these items"
-                : "Nothing could be added — these items are out of stock or no longer available",
+                ? t("toast.reorderCartFull")
+                : t("toast.reorderNothing"),
             ),
           );
           return;
         }
         const parts = [
-          `${addedUnits} item${addedUnits === 1 ? "" : "s"} added to cart`,
+          t(
+            addedUnits === 1
+              ? "toast.reorderAddedOne"
+              : "toast.reorderAddedMany",
+            { count: addedUnits },
+          ),
         ];
         if (capped > 0) {
           parts.push(
-            `${capped} item${capped === 1 ? "" : "s"} capped at available stock`,
+            t(
+              capped === 1
+                ? "toast.reorderCappedOne"
+                : "toast.reorderCappedMany",
+              { count: capped },
+            ),
           );
         }
         if (skipped > 0) {
           parts.push(
-            `${skipped} item${skipped === 1 ? "" : "s"} unavailable and skipped`,
+            t(
+              skipped === 1
+                ? "toast.reorderSkippedOne"
+                : "toast.reorderSkippedMany",
+              { count: skipped },
+            ),
           );
         }
         dispatch(showToast(parts.join(" · ")));
@@ -183,7 +231,7 @@ export default function OrdersPage() {
         setReorderingId(null);
       }
     },
-    [cartItems, dispatch, refetchProducts, reorderingId, router],
+    [cartItems, dispatch, refetchProducts, reorderingId, router, t],
   );
 
   /**
@@ -215,7 +263,7 @@ export default function OrdersPage() {
         );
         return;
       }
-      dispatch(showToast("အော်ဒါ ဖျက်သိမ်းပြီးပါပြီ။"));
+      dispatch(showToast(t("toast.orderCancelled")));
     } catch {
       dispatch(
         showErrorToast(
@@ -225,7 +273,7 @@ export default function OrdersPage() {
     } finally {
       setCancelling(false);
     }
-  }, [cancelTarget, cancelling, dispatch, queryClient]);
+  }, [cancelTarget, cancelling, dispatch, queryClient, t]);
 
   // Cancel dialog: Esc closes it (never mid-request), and the page
   // behind it does not scroll — same pattern as QuickAddModal.
@@ -247,7 +295,7 @@ export default function OrdersPage() {
     () => [
       {
         id: "order",
-        header: "Order",
+        header: t("orders.colOrder"),
         accessorFn: (o) => o.id,
         enableSorting: false,
         cell: ({ row }) => (
@@ -256,7 +304,7 @@ export default function OrdersPage() {
       },
       {
         id: "date",
-        header: sortableHeader<OrderWithItems>("Date"),
+        header: sortableHeader<OrderWithItems>(t("orders.colDate")),
         accessorFn: (o) => new Date(o.createdAt).getTime(),
         cell: ({ row }) => (
           <span className="text-muted-foreground">
@@ -266,7 +314,7 @@ export default function OrdersPage() {
       },
       {
         id: "items",
-        header: "Items",
+        header: t("orders.colItems"),
         accessorFn: (o) =>
           o.items.map((it) => it.productName).join(", "),
         enableSorting: false,
@@ -274,7 +322,7 @@ export default function OrdersPage() {
       },
       {
         accessorKey: "totalAmount",
-        header: sortableHeader<OrderWithItems>("Total"),
+        header: sortableHeader<OrderWithItems>(t("orders.colTotal")),
         meta: { align: "right" },
         cell: ({ row }) => (
           <span className="font-display font-extrabold">
@@ -284,9 +332,9 @@ export default function OrdersPage() {
       },
       {
         accessorKey: "status",
-        header: "Status",
+        header: t("orders.colStatus"),
         enableSorting: false,
-        cell: ({ row }) => <OrderStatusBadge status={row.original.status} />,
+        cell: ({ row }) => <StatusBadge status={row.original.status} t={t} />,
       },
       {
         id: "actions",
@@ -305,7 +353,7 @@ export default function OrdersPage() {
     // reorderButton reads reorderingId + handleReorder, so the column
     // definitions must refresh when either changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [handleReorder, reorderingId],
+    [handleReorder, reorderingId, t],
   );
 
   // While the session loads — or for a guest on the way to /login —
@@ -314,9 +362,9 @@ export default function OrdersPage() {
     return (
       <div>
         <h1 className="mb-4 font-serif text-2xl font-semibold">
-          My orders
+          {t("orders.title")}
         </h1>
-        <ul className="space-y-4" aria-label="Loading orders">
+        <ul className="space-y-4" aria-label={t("orders.loadingAria")}>
           {[0, 1].map((i) => (
             <li key={i} className="rounded border border-ink/10 bg-surface p-4">
               <div className="flex justify-between gap-2">
@@ -340,12 +388,12 @@ export default function OrdersPage() {
         variant="secondary"
         size="sm"
         disabled={reorderingId !== null}
-        aria-label={`Reorder order ${order.id.slice(0, 8)}`}
+        aria-label={t("orders.reorderAria", { id: order.id.slice(0, 8) })}
         onClick={() => void handleReorder(order)}
         className="border-[1.5px] border-ink"
       >
         <RotateCcw />
-        {busy ? "Adding…" : "Reorder"}
+        {busy ? t("orders.adding") : t("orders.reorder")}
       </Button>
     );
   }
@@ -360,12 +408,12 @@ export default function OrdersPage() {
         type="button"
         variant="secondary"
         size="sm"
-        aria-label={`Cancel order ${order.id.slice(0, 8)}`}
+        aria-label={t("orders.cancelAria", { id: order.id.slice(0, 8) })}
         onClick={() => setCancelTarget(order)}
         className="border-[1.5px] border-ink text-destructive"
       >
         <X />
-        Cancel
+        {t("orders.cancel")}
       </Button>
     );
   }
@@ -376,7 +424,11 @@ export default function OrdersPage() {
     if (order.discountAmount <= 0) return null;
     return (
       <p className="text-sm">
-        <span className="font-bold">Promo{order.promoCode ? ` ${order.promoCode}` : ""}: </span>
+        <span className="font-bold">
+          {t("orders.promoLine", {
+            code: order.promoCode ? ` ${order.promoCode}` : "",
+          })}
+        </span>
         <span className="font-display font-bold text-brand">
           −{formatKs(order.discountAmount)}
         </span>
@@ -401,16 +453,16 @@ export default function OrdersPage() {
     return (
       <div className="space-y-1 text-sm">
         <p>
-          <span className="font-bold">Deliver to: </span>
+          <span className="font-bold">{t("orders.deliverTo")}</span>
           {order.deliveryAddress}
         </p>
         <p>
-          <span className="font-bold">Payment: </span>
-          {order.paymentMethod}
+          <span className="font-bold">{t("orders.payment")}</span>
+          {t(`pay.${order.paymentMethod as PaymentMethod}`)}
         </p>
         {promoLine(order)}
         <p className="break-all text-muted-foreground">
-          Order {order.id}
+          {t("orders.orderIdLine", { id: order.id })}
         </p>
       </div>
     );
@@ -422,12 +474,16 @@ export default function OrdersPage() {
       <div className="rounded border border-ink/10 bg-surface p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="font-bold">
-            Order {o.id.slice(0, 8)} · {formatKs(o.totalAmount)}
+            {t("orders.mobileTitle", {
+              id: o.id.slice(0, 8),
+              total: formatKs(o.totalAmount),
+            })}
           </p>
-          <OrderStatusBadge status={o.status} />
+          <StatusBadge status={o.status} t={t} />
         </div>
         <p className="mt-1 break-words text-sm text-muted-foreground">
-          {new Date(o.createdAt).toLocaleString()} · {o.paymentMethod} ·{" "}
+          {new Date(o.createdAt).toLocaleString()} ·{" "}
+          {t(`pay.${o.paymentMethod as PaymentMethod}`)} ·{" "}
           {o.deliveryAddress}
         </p>
         <div className="mt-2">{itemLines(o)}</div>
@@ -442,7 +498,7 @@ export default function OrdersPage() {
             aria-expanded={row.getIsExpanded()}
             onClick={() => row.toggleExpanded()}
           >
-            {row.getIsExpanded() ? "Hide details" : "Details"}
+            {row.getIsExpanded() ? t("orders.hideDetails") : t("orders.details")}
           </Button>
         </div>
         {row.getIsExpanded() && (
@@ -475,7 +531,7 @@ export default function OrdersPage() {
         className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50 p-4 sm:items-center"
         role="alertdialog"
         aria-modal="true"
-        aria-label="အော်ဒါ ဖျက်သိမ်းရန် အတည်ပြုပါ"
+        aria-label={t("cancel.aria")}
         onClick={close}
       >
         <div
@@ -483,18 +539,17 @@ export default function OrdersPage() {
           onClick={(e) => e.stopPropagation()}
         >
           <h2 className="font-sans text-lg font-extrabold">
-            အော်ဒါ ဖျက်သိမ်းမလား?
+            {t("cancel.title")}
           </h2>
           <p className="mt-2 text-sm text-ink-soft">
-            အော်ဒါ #{order.id.slice(0, 8)} (စုစုပေါင်း{" "}
-            {formatKs(order.totalAmount)}) ကို ဖျက်သိမ်းမှာ
-            သေချာပါသလား?
+            {t("cancel.body", {
+              id: order.id.slice(0, 8),
+              total: formatKs(order.totalAmount),
+            })}
           </p>
           {prepaid && (
             <p className="mt-2 text-sm text-ink-soft">
-              ဒီအော်ဒါသည် ငွေကြိုလွှဲထားပြီးသား ဖြစ်ပါသည်။
-              ငွေပြန်အမ်းရန် ဆိုင်ကို ဆက်သွယ်ပေးပါ — 09-666500045 ·
-              kkaunghtetzanthar@gmail.com
+              {t("cancel.prepaidNote")}
             </p>
           )}
           <div className="mt-5 flex flex-wrap justify-end gap-2">
@@ -505,7 +560,7 @@ export default function OrdersPage() {
               onClick={close}
               className="border-[1.5px] border-ink"
             >
-              မဖျက်တော့ပါ
+              {t("cancel.keep")}
             </Button>
             <Button
               type="button"
@@ -513,7 +568,7 @@ export default function OrdersPage() {
               onClick={() => void handleCancel()}
               className="bg-destructive text-white hover:bg-destructive"
             >
-              {cancelling ? "ဖျက်သိမ်းနေပါသည်…" : "ဖျက်သိမ်းမည်"}
+              {cancelling ? t("cancel.cancelling") : t("cancel.confirm")}
             </Button>
           </div>
         </div>
@@ -525,11 +580,11 @@ export default function OrdersPage() {
   return (
     <div>
       <h1 className="mb-4 font-serif text-2xl font-semibold">
-        My orders
+        {t("orders.title")}
       </h1>
 
       {isLoading && (
-        <ul className="space-y-4" aria-label="Loading orders">
+        <ul className="space-y-4" aria-label={t("orders.loadingAria")}>
           {[0, 1].map((i) => (
             <li key={i} className="rounded border border-ink/10 bg-surface p-4">
               <div className="flex justify-between gap-2">
@@ -542,14 +597,16 @@ export default function OrdersPage() {
           ))}
         </ul>
       )}
-      {error && <p className="text-sm font-bold text-destructive">Could not load orders.</p>}
+      {error && (
+        <p className="text-sm font-bold text-destructive">
+          {t("orders.loadFailed")}
+        </p>
+      )}
       {orders && orders.length === 0 && (
         <div className="py-8 text-center">
-          <p className="text-muted-foreground">
-            You haven&apos;t placed any orders yet.
-          </p>
+          <p className="text-muted-foreground">{t("orders.empty")}</p>
           <Button asChild className="mt-4">
-            <Link href="/">Continue shopping</Link>
+            <Link href="/">{t("common.continueShopping")}</Link>
           </Button>
         </div>
       )}
@@ -557,7 +614,8 @@ export default function OrdersPage() {
         <DataTable
           columns={columns}
           data={orders}
-          searchPlaceholder="Search orders…"
+          searchPlaceholder={t("orders.searchPlaceholder")}
+          emptyMessage={t("orders.noResults")}
           globalFilterFn={myOrdersFilterFn}
           renderExpandedRow={(row) => orderDetail(row.original)}
           renderMobileCard={mobileCard}

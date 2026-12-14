@@ -7,6 +7,7 @@ import { formatKs, type ProductWithVariants } from "@/lib/utils";
 import { VariantPicker } from "./VariantPicker";
 import { Button } from "@/components/ui/button";
 import { productPastel } from "./ProductCard";
+import { useLanguage } from "@/lib/i18n";
 
 /**
  * QUICK ADD modal (Kestrel × Lunera — DESIGN.md §22): the same
@@ -25,6 +26,7 @@ export function QuickAddModal({
   product: ProductWithVariants;
   onClose: () => void;
 }) {
+  const { t } = useLanguage();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -48,7 +50,7 @@ export function QuickAddModal({
       className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50 p-4 sm:items-center"
       role="dialog"
       aria-modal="true"
-      aria-label={`Quick add ${product.name}`}
+      aria-label={t("quickAdd.aria", { name: product.name })}
       onClick={onClose}
     >
       <div
@@ -82,7 +84,7 @@ export function QuickAddModal({
             type="button"
             variant="ghost"
             size="icon"
-            aria-label="Close"
+            aria-label={t("common.close")}
             onClick={onClose}
           >
             <X />

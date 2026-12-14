@@ -278,3 +278,40 @@ export const walletTransactions = pgTable("wallet_transactions", {
   status: text("status").notNull().default("completed"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
+
+/**
+ * Product reviews (batch 3, 2026-12-14). Real reviews only — never
+ * seeded or invented (DESIGN.md §10). One review per customer per
+ * product (UNIQUE product_id + user_id); editing it resets the
+ * status to "pending" so every change is moderated again before it
+ * shows. Only "approved" reviews are public. The "Verified buyer"
+ * badge is computed at read time from delivered orders
+ * (src/lib/reviews.ts), never stored, so it can't be faked or go
+ * stale. rating is 1-5 stars; text may be empty (stars-only review).
+ */
+export const reviews = pgTable(
+  "reviews",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    rating: integer("rating").notNull(),
+    text: text("text").notNull().default(""),
+    // pending -> approved | rejected (admin moderation).
+    status: text("status").notNull().default("pending"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (table) => [
+    check("reviews_rating_range", sql`${table.rating} >= 1 AND ${table.rating} <= 5`),
+    check(
+      "reviews_status_valid",
+      sql`${table.status} IN ('pending', 'approved', 'rejected')`,
+    ),
+    unique("reviews_product_user_unique").on(table.productId, table.userId),
+  ],
+);

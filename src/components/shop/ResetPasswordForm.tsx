@@ -5,6 +5,7 @@ import Link from "next/link";
 import { resetPassword } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useLanguage } from "@/lib/i18n";
 
 /**
  * Reset password — the page Better Auth's reset link lands on
@@ -20,6 +21,7 @@ export function ResetPasswordForm({
   token: string | null;
   invalidLink: boolean;
 }) {
+  const { t } = useLanguage();
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [error, setError] = useState("");
@@ -30,17 +32,14 @@ export function ResetPasswordForm({
     return (
       <div className="text-center">
         <h1 className="font-display text-2xl font-extrabold tracking-[-0.02em]">
-          This reset link is expired or already used
+          {t("reset.expiredTitle")}
         </h1>
-        <p className="mt-3 text-muted-foreground">
-          Reset links work once and expire after 1 hour. Ask for a new
-          one and try again.
-        </p>
+        <p className="mt-3 text-muted-foreground">{t("reset.expiredBody")}</p>
         <Link
           href="/forgot-password"
           className="mt-6 inline-block text-sm font-bold underline"
         >
-          Request a new reset link
+          {t("reset.requestNew")}
         </Link>
       </div>
     );
@@ -51,20 +50,18 @@ export function ResetPasswordForm({
     setError("");
     if (!token) return; // unreachable — the form only renders with a token
     if (password.length < 8) {
-      setError("Password must be at least 8 characters");
+      setError(t("reset.tooShort"));
       return;
     }
     if (password !== confirm) {
-      setError("Passwords do not match");
+      setError(t("reset.mismatch"));
       return;
     }
     setSaving(true);
     const { error } = await resetPassword({ newPassword: password, token });
     setSaving(false);
     if (error) {
-      setError(
-        "This reset link is expired or already used. Request a new one.",
-      );
+      setError(t("reset.expiredError"));
       return;
     }
     setDone(true);
@@ -74,16 +71,14 @@ export function ResetPasswordForm({
     return (
       <div className="text-center">
         <h1 className="font-display text-2xl font-extrabold tracking-[-0.02em]">
-          Password changed
+          {t("reset.doneTitle")}
         </h1>
-        <p className="mt-3 text-muted-foreground">
-          You can now log in with your new password.
-        </p>
+        <p className="mt-3 text-muted-foreground">{t("reset.doneBody")}</p>
         <Link
           href="/login"
           className="mt-6 inline-block text-sm font-bold underline"
         >
-          Log in
+          {t("auth.logIn")}
         </Link>
       </div>
     );
@@ -92,13 +87,13 @@ export function ResetPasswordForm({
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-4">
       <h1 className="font-display text-2xl font-extrabold tracking-[-0.02em]">
-        Choose a new password
+        {t("reset.title")}
       </h1>
       <Input
         type="password"
         id="reset-password"
-        placeholder="New password"
-        aria-label="New password"
+        placeholder={t("reset.newPassword")}
+        aria-label={t("reset.newPassword")}
         value={password}
         onChange={(e) => setPassword(e.target.value)}
         className="h-12 rounded-lg border-transparent bg-muted text-base"
@@ -106,15 +101,15 @@ export function ResetPasswordForm({
       <Input
         type="password"
         id="reset-password-confirm"
-        placeholder="Confirm new password"
-        aria-label="Confirm new password"
+        placeholder={t("reset.confirmPassword")}
+        aria-label={t("reset.confirmPassword")}
         value={confirm}
         onChange={(e) => setConfirm(e.target.value)}
         className="h-12 rounded-lg border-transparent bg-muted text-base"
       />
       {error && <p className="text-sm font-bold text-destructive">{error}</p>}
       <Button type="submit" size="lg" className="w-full" disabled={saving}>
-        {saving ? "Saving…" : "Reset password"}
+        {saving ? t("reset.saving") : t("reset.save")}
       </Button>
     </form>
   );

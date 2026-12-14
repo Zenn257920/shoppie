@@ -7,6 +7,7 @@ import { useSession } from "@/lib/auth-client";
 import { Header } from "@/components/shop/Header";
 import { Toast } from "@/components/shop/Toast";
 import { SHOP_NAME } from "@/lib/constants";
+import { useLanguage } from "@/lib/i18n";
 
 /**
  * Browsing is public: the storefront (/) and product detail
@@ -62,16 +63,17 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
  * which the home page reads as the initial filter.
  */
 function ShopFooter() {
+  const { t } = useLanguage();
   const shopLinks = [
-    { href: "/", label: "All products" },
-    { href: "/?category=Men", label: "Men" },
-    { href: "/?category=Women", label: "Women" },
-    { href: "/?category=Kids", label: "Kids" },
+    { href: "/", label: t("footer.allProducts") },
+    { href: "/?category=Men", label: t("footer.men") },
+    { href: "/?category=Women", label: t("footer.women") },
+    { href: "/?category=Kids", label: t("footer.kids") },
   ];
   const helpLinks = [
-    { href: "/#delivery", label: "Delivery & fees" },
-    { href: "/#delivery", label: "Payment options" },
-    { href: "/#delivery", label: "Refunds" },
+    { href: "/#delivery", label: t("footer.deliveryFees") },
+    { href: "/#delivery", label: t("footer.paymentOptions") },
+    { href: "/#delivery", label: t("footer.refunds") },
   ];
   return (
     <footer className="bg-ink text-[#efe9dc]">
@@ -80,16 +82,13 @@ function ShopFooter() {
           <p className="font-display text-4xl font-extrabold text-[#f7f2e7]">
             shoppie<span className="text-brand">.</span>
           </p>
-          <p className="mt-3 text-sm text-[#b9b09c]">
-            Everyday clothing for Myanmar — clean cuts, calm colours,
-            honest prices in Kyats.
-          </p>
+          <p className="mt-3 text-sm text-[#b9b09c]">{t("footer.tagline")}</p>
         </div>
-        <FooterColumn title="Shop" links={shopLinks} />
-        <FooterColumn title="Help" links={helpLinks} />
+        <FooterColumn title={t("footer.shop")} links={shopLinks} />
+        <FooterColumn title={t("footer.help")} links={helpLinks} />
         <div>
           <h3 className="font-display text-xs font-extrabold uppercase tracking-[0.2em] text-white">
-            Contact
+            {t("footer.contact")}
           </h3>
           <ul className="mt-3 space-y-2 text-[15px]">
             <li>
@@ -118,7 +117,7 @@ function ShopFooter() {
       </div>
       <div className="border-t border-[rgba(239,233,220,0.16)]">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 px-4 py-4 text-[13.5px] text-[#b9b09c]">
-          <p>© 2026 {SHOP_NAME} · Yangon, Myanmar</p>
+          <p>{t("footer.copyright", { name: SHOP_NAME })}</p>
           <p>COD · KBZPay · WavePay</p>
         </div>
       </div>

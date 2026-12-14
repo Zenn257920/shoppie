@@ -12,6 +12,7 @@ import { formatKs } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import { useLanguage, type Lang } from "@/lib/i18n";
 
 /**
  * Shop header: ink announcement bar (delivery + payment, Kestrel ×
@@ -28,6 +29,7 @@ import { cn } from "@/lib/utils";
  * with its count badge.
  */
 export function Header() {
+  const { lang, setLang, t } = useLanguage();
   const router = useRouter();
   const pathname = usePathname();
   const handleSignOut = async () => {
@@ -41,15 +43,15 @@ export function Header() {
     ?.is_admin;
 
   const links = [
-    { href: "/", label: "Shop", shortLabel: "Shop", hideOnMobile: true, hideBelow360: false, active: pathname === "/" },
+    { href: "/", label: t("nav.shop"), shortLabel: t("nav.shop"), hideOnMobile: true, hideBelow360: false, active: pathname === "/" },
     // Order history is account-only now: guests see no orders link.
     // Signed-in users see "My orders" (shortened to "Orders" on mobile,
     // DESIGN.md §14).
     ...(session?.user
-      ? [{ href: "/orders", label: "My orders", shortLabel: "Orders", hideOnMobile: false, hideBelow360: false, active: pathname === "/orders" }]
+      ? [{ href: "/orders", label: t("nav.myOrders"), shortLabel: t("nav.ordersShort"), hideOnMobile: false, hideBelow360: false, active: pathname === "/orders" }]
       : []),
     ...(isAdmin
-      ? [{ href: "/admin", label: "Admin", shortLabel: "Admin", hideOnMobile: false, hideBelow360: true, active: pathname.startsWith("/admin") }]
+      ? [{ href: "/admin", label: t("nav.admin"), shortLabel: t("nav.admin"), hideOnMobile: false, hideBelow360: true, active: pathname.startsWith("/admin") }]
       : []),
   ];
 
@@ -57,30 +59,31 @@ export function Header() {
     <>
       {/* Announcement bar — scrolls away; only the header below sticks. */}
       <div className="bg-ink px-4 py-2 text-center text-[12.5px] font-bold uppercase tracking-[0.08em] text-[#f7f2e7]">
-        Flat delivery{" "}
+        {t("announce.flat")}{" "}
         <span className="text-brand">
           {formatKs(DELIVERY_FEE_PER_ORDER_KYATS)}
         </span>{" "}
-        per order · Yangon in 2 days · COD / KBZPay / WavePay
+        {t("announce.rest")}
       </div>
       <header className="sticky top-0 z-10 border-b border-line bg-cream/90 backdrop-blur">
-        <div className="mx-auto flex min-h-[68px] max-w-5xl items-center gap-2 px-4 py-2.5 sm:gap-4 sm:py-3">
+        <div className="mx-auto flex min-h-[68px] max-w-5xl items-center gap-1 px-2.5 py-2.5 sm:gap-4 sm:px-4 sm:py-3">
           {/* Brand: the shoppie logo (public/shoppie-logo.png, 2736×912
-              wide lockup). h-6 below sm so the crowded row still fits
-              320px (the logo is 3:1, so 24px tall = 72px wide), h-10 on
-              desktop. The PNG's cream background matches the header's
-              bg-cream, so it blends. */}
-          <Link href="/" className="shrink-0" aria-label="shoppie — home">
+              wide lockup). h-4 below 360px / h-5 below sm (48/60px
+              wide) so the row — logo + Orders + language toggle +
+              cart + log in/out, cart badge included — still fits
+              320px; h-10 on desktop. The PNG's cream
+              background matches the header's bg-cream, so it blends. */}
+          <Link href="/" className="shrink-0" aria-label={t("nav.homeAria")}>
             <Image
               src="/shoppie-logo.png"
               alt="shoppie"
               width={2736}
               height={912}
               priority
-              className="h-6 w-auto sm:h-10"
+              className="h-4 w-auto min-[360px]:h-5 sm:h-10"
             />
           </Link>
-          <nav className="flex min-w-0 flex-1 items-center gap-3 text-sm sm:gap-4">
+          <nav className="flex min-w-0 flex-1 items-center gap-2 text-sm sm:gap-4">
             {links.map((link) => (
               <Link
                 key={link.href}
@@ -104,10 +107,43 @@ export function Header() {
               </Link>
             ))}
           </nav>
-          <Button asChild size="sm" className="px-3 sm:px-4">
-            <Link href="/cart" aria-label={`Cart, ${cartCount} items`}>
+          {/* EN | မြန်မာ toggle — compact pill so the mobile row
+              fits; active side is ink-filled like the active filter
+              chips (DESIGN.md §7/§22). */}
+          <div
+            role="group"
+            aria-label={t("lang.toggleAria")}
+            className="flex shrink-0 items-center rounded-full border-[1.5px] border-ink p-0.5 text-[11px] font-extrabold leading-none sm:text-xs"
+          >
+            {(
+              [
+                { value: "en", label: "EN" },
+                { value: "my", label: "မြန်မာ" },
+              ] as { value: Lang; label: string }[]
+            ).map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                aria-pressed={lang === option.value}
+                onClick={() => setLang(option.value)}
+                className={cn(
+                  "rounded-full px-1.5 py-1.5 sm:px-2.5",
+                  lang === option.value
+                    ? "bg-ink text-cream"
+                    : "text-ink hover:text-brand",
+                )}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+          <Button asChild size="sm" className="px-2 sm:px-4">
+            <Link
+              href="/cart"
+              aria-label={t("nav.cartAria", { count: cartCount })}
+            >
               <ShoppingBag className="size-4" />
-              <span className="hidden sm:inline">Cart</span>
+              <span className="hidden sm:inline">{t("nav.cart")}</span>
               {cartCount > 0 && <Badge className="ml-1 size-5 justify-center bg-brand p-0 text-white">{cartCount}</Badge>}
             </Link>
           </Button>
@@ -122,7 +158,7 @@ export function Header() {
                 variant="ghost"
                 size="icon"
                 className="sm:hidden"
-                aria-label="Log out"
+                aria-label={t("nav.logOut")}
                 onClick={handleSignOut}
               >
                 <LogOut />
@@ -134,12 +170,12 @@ export function Header() {
                 className="hidden sm:inline-flex"
                 onClick={handleSignOut}
               >
-                Log out
+                {t("nav.logOut")}
               </Button>
             </>
           ) : (
-            <Button asChild variant="ghost" size="sm">
-              <Link href="/login">Log in</Link>
+            <Button asChild variant="ghost" size="sm" className="px-2 sm:px-4">
+              <Link href="/login">{t("nav.logIn")}</Link>
             </Button>
           )}
         </div>
