@@ -113,6 +113,15 @@ interface ProductFormFieldsProps {
   onCancel?: () => void;
   /** Add form only: clear the fields after a successful submit. */
   resetOnSuccess?: boolean;
+  /**
+   * Edit mode only: persist a main-photo change IMMEDIATELY (partial
+   * PATCH), so uploading a photo is saving it — no separate Save press
+   * to forget. Throws on failure; the form reverts the preview.
+   * Absent in the add form (no product exists yet to patch).
+   */
+  onMainPhotoChange?: (url: string | null) => Promise<void>;
+  /** Edit mode only: persist the gallery list immediately, same rule. */
+  onGalleryChange?: (images: { url: string }[]) => Promise<void>;
 }
 
 /** Category options for the dropdown — values must match the seed data
@@ -137,6 +146,8 @@ export function ProductFormFields({
   onSubmitted,
   onCancel,
   resetOnSuccess = false,
+  onMainPhotoChange,
+  onGalleryChange,
 }: ProductFormFieldsProps) {
   const dispatch = useDispatch();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -247,13 +258,42 @@ export function ProductFormFields({
     if (!file) return;
     setError(null);
     setUploading(true);
+    const previous = imageUrl;
     try {
-      setImageUrl(await uploadPhoto(file));
+      const url = await uploadPhoto(file);
+      if (!url) throw new Error("Image upload failed");
+      setImageUrl(url);
+      // Edit mode: uploading IS saving. Persist right away so the new
+      // photo can never "come back" as the old one because Save was
+      // not pressed (the badge used to say "Photo uploaded" while the
+      // DB still held the old URL).
+      if (onMainPhotoChange) {
+        await onMainPhotoChange(url);
+        dispatch(showToast("Photo saved"));
+      }
     } catch (e) {
+      setImageUrl(previous);
       const message = e instanceof Error ? e.message : "Image upload failed";
       setError(message);
-      // Success already shows the "Photo uploaded" badge — only the
-      // failure gets a toast, so a success is never notified twice.
+      dispatch(showErrorToast(message));
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  async function handleRemoveMainPhoto() {
+    const previous = imageUrl;
+    setImageUrl(null);
+    if (!onMainPhotoChange) return;
+    setUploading(true);
+    try {
+      await onMainPhotoChange(null);
+      dispatch(showToast("Photo removed"));
+    } catch (e) {
+      setImageUrl(previous);
+      const message =
+        e instanceof Error ? e.message : "Could not remove the photo";
+      setError(message);
       dispatch(showErrorToast(message));
     } finally {
       setUploading(false);
@@ -309,12 +349,15 @@ export function ProductFormFields({
       );
     }
     setUploadingGallery(true);
+    const previous = galleryImages;
+    let next = galleryImages;
     try {
       for (const file of toUpload) {
         try {
           const url = await uploadPhoto(file);
           if (!url) throw new Error("Image upload failed");
-          setGalleryImages((images) => [...images, { url }]);
+          next = [...next, { url }];
+          setGalleryImages(next);
         } catch (e) {
           const message =
             e instanceof Error ? e.message : "Image upload failed";
@@ -322,6 +365,36 @@ export function ProductFormFields({
           dispatch(showErrorToast(message));
         }
       }
+      // Edit mode: persist the gallery immediately (same rule as the
+      // main photo — uploading is saving).
+      if (onGalleryChange && next.length !== previous.length) {
+        await onGalleryChange(next);
+        dispatch(showToast("Gallery saved"));
+      }
+    } catch (e) {
+      setGalleryImages(previous);
+      const message =
+        e instanceof Error ? e.message : "Could not save the gallery";
+      setError(message);
+      dispatch(showErrorToast(message));
+    } finally {
+      setUploadingGallery(false);
+    }
+  }
+
+  async function persistGallery(next: { url: string }[]) {
+    const previous = galleryImages;
+    setGalleryImages(next);
+    if (!onGalleryChange) return;
+    setUploadingGallery(true);
+    try {
+      await onGalleryChange(next);
+    } catch (e) {
+      setGalleryImages(previous);
+      const message =
+        e instanceof Error ? e.message : "Could not save the gallery";
+      setError(message);
+      dispatch(showErrorToast(message));
     } finally {
       setUploadingGallery(false);
     }
@@ -329,18 +402,16 @@ export function ProductFormFields({
 
   function moveGalleryImage(index: number, direction: -1 | 1) {
     clearFieldError("galleryImages");
-    setGalleryImages((images) => {
-      const target = index + direction;
-      if (target < 0 || target >= images.length) return images;
-      const next = [...images];
-      [next[index], next[target]] = [next[target], next[index]];
-      return next;
-    });
+    const target = index + direction;
+    if (target < 0 || target >= galleryImages.length) return;
+    const next = [...galleryImages];
+    [next[index], next[target]] = [next[target], next[index]];
+    void persistGallery(next);
   }
 
   function removeGalleryImage(index: number) {
     clearFieldError("galleryImages");
-    setGalleryImages((images) => images.filter((_, i) => i !== index));
+    void persistGallery(galleryImages.filter((_, i) => i !== index));
   }
 
   function reset() {
@@ -533,7 +604,13 @@ export function ProductFormFields({
             type="file"
             accept="image/jpeg,image/png,image/webp"
             className="hidden"
-            onChange={(e) => handleImageSelect(e.target.files?.[0])}
+            onChange={(e) => {
+              handleImageSelect(e.target.files?.[0]);
+              // Reset so the same file can be picked again (e.g. after
+              // removing the photo) — without this the browser does not
+              // fire onChange for an identical selection.
+              e.target.value = "";
+            }}
           />
           <Button
             type="button"
@@ -548,16 +625,26 @@ export function ProductFormFields({
               type="button"
               variant="ghost"
               size="sm"
-              onClick={() => setImageUrl(null)}
+              disabled={uploading}
+              onClick={handleRemoveMainPhoto}
             >
               Remove photo
             </Button>
           )}
-          {imageUrl && <Badge variant="accent">Photo uploaded</Badge>}
+          {imageUrl && (
+            <Badge variant="accent">
+              {onMainPhotoChange
+                ? "Photo saved"
+                : "Photo uploaded — saves with the product"}
+            </Badge>
+          )}
         </div>
         <p className="mt-1 text-xs text-muted-foreground">
           JPG / PNG / WebP — large photos are resized automatically
           before upload, so phone photos are fine as they are.
+          {onMainPhotoChange
+            ? " A new photo saves immediately — no need to press Save changes."
+            : ""}
         </p>
         {imageUrl && (
           // eslint-disable-next-line @next/next/no-img-element
@@ -795,6 +882,11 @@ export function ProductFormFields({
                   >
                     Remove photo
                   </Button>
+                )}
+                {onMainPhotoChange && (
+                  <span className="text-xs text-muted-foreground">
+                    Variant photo saves with Save changes
+                  </span>
                 )}
               </div>
             </Fragment>
