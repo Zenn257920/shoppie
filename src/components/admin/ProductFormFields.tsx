@@ -646,7 +646,7 @@ export function ProductFormFields({
               Remove photo
             </Button>
           )}
-          {imageUrl && (
+          {imageUrl && !photoError && (
             <Badge variant="accent">
               {onMainPhotoChange
                 ? "Photo saved"

@@ -36,7 +36,10 @@ export async function POST(req: NextRequest) {
   }
   if (!PROOF_ACCEPTED_TYPES.includes(file.type)) {
     return NextResponse.json(
-      { error: "Only JPG, PNG or WebP images are accepted" },
+      {
+        error:
+          "Only JPG, PNG or WebP images are accepted — HEIC photos need converting to JPG first",
+      },
       { status: 400 },
     );
   }

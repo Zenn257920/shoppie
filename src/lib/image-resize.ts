@@ -112,7 +112,8 @@ function canvasToBlob(
 
 /** Swap the file extension to match the re-encoded type. */
 function renamedFile(blob: Blob, originalName: string, type: string): File {
-  const ext = type === "image/png" ? "png" : "jpg";
+  const ext =
+    type === "image/png" ? "png" : type === "image/webp" ? "webp" : "jpg";
   const base = originalName.replace(/\.[^.]+$/, "") || "photo";
   return new File([blob], `${base}.${ext}`, { type });
 }
@@ -158,12 +159,59 @@ export async function resizeImageForUpload(file: File): Promise<File> {
       file.type !== "image/jpeg" &&
       hasTransparency(ctx, targetWidth, targetHeight);
 
-    const outputType = transparent ? "image/png" : "image/jpeg";
-    const blob = await canvasToBlob(
-      canvas,
-      outputType,
-      transparent ? undefined : JPEG_QUALITY,
-    );
+    if (transparent) {
+      // A transparent PNG of photographic content at 1600px easily
+      // exceeds the server's 5 MB limit (canvas PNG has no quality
+      // knob) — the upload then fails and the form keeps showing the
+      // previous photo, which reads as "whatever I upload, the old
+      // photo stays" (Kaung, 2026-12-14). So: try WebP-with-alpha
+      // first (much smaller, transparency kept), then step the
+      // dimension down until the result fits the server limit.
+      const attempts: { w: number; h: number }[] = [
+        { w: targetWidth, h: targetHeight },
+      ];
+      for (const cap of [1200, 1000, 800]) {
+        if (longest > cap) {
+          const s = cap / longest;
+          attempts.push({
+            w: Math.max(1, Math.round(width * s)),
+            h: Math.max(1, Math.round(height * s)),
+          });
+        }
+      }
+      let smallest: { blob: Blob; type: string } | null = null;
+      for (const attempt of attempts) {
+        const c = document.createElement("canvas");
+        c.width = attempt.w;
+        c.height = attempt.h;
+        const cctx = c.getContext("2d");
+        if (!cctx) break;
+        cctx.drawImage(source, 0, 0, attempt.w, attempt.h);
+        for (const [type, quality] of [
+          ["image/webp", 0.9],
+          ["image/png", undefined],
+        ] as const) {
+          const blob = await canvasToBlob(c, type, quality);
+          // canvas.toBlob silently falls back to PNG when the type is
+          // unsupported — trust blob.type, not the requested type.
+          if (!blob) continue;
+          if (!smallest || blob.size < smallest.blob.size) {
+            smallest = { blob, type: blob.type };
+          }
+          if (blob.size <= SERVER_LIMIT_BYTES) {
+            return renamedFile(blob, file.name, blob.type);
+          }
+        }
+      }
+      // Nothing fit (extreme noise image): return the smallest
+      // attempt rather than the multi-MB original — it has the best
+      // chance, and the server error stays honest if it still fails.
+      if (smallest) return renamedFile(smallest.blob, file.name, smallest.type);
+      return file;
+    }
+
+    const outputType = "image/jpeg";
+    const blob = await canvasToBlob(canvas, outputType, JPEG_QUALITY);
     if (!blob) return file;
 
     // Never make things worse: if the re-encode is not smaller than
