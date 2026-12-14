@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useDispatch } from "react-redux";
 import {
@@ -94,6 +94,32 @@ const productFilterFn: FilterFn<ProductWithVariants> = (
  * Mobile cards are the same table rows — search and sort apply on
  * mobile too.
  */
+/**
+ * True at the md breakpoint and up (where DataTable shows the desktop
+ * table instead of mobile cards). The edit form must mount in exactly
+ * ONE of those two containers: DataTable renders both containers in
+ * the DOM (CSS-hidden), so rendering the form in both created two
+ * independent form instances with separate state. Uploading a photo
+ * in the visible instance left the hidden twin holding the old photo;
+ * crossing the breakpoint (window resize / zoom) then showed the
+ * stale twin, and pressing Save there wrote the OLD photo back to the
+ * DB (Kaung, 2026-12-14: "whatever photo I upload, the cartoon photo
+ * stays"). Gating on the breakpoint keeps a single instance; the
+ * form only mounts after an Edit click, so the initial value never
+ * affects SSR/hydration markup.
+ */
+function useIsDesktop(): boolean {
+  const [isDesktop, setIsDesktop] = useState(true);
+  useEffect(() => {
+    const query = window.matchMedia("(min-width: 768px)");
+    const update = () => setIsDesktop(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+  return isDesktop;
+}
+
 export function AdminProductList({
   products,
 }: {
@@ -101,6 +127,7 @@ export function AdminProductList({
 }) {
   const router = useRouter();
   const dispatch = useDispatch();
+  const isDesktop = useIsDesktop();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -348,11 +375,13 @@ export function AdminProductList({
         </div>
       )}
       renderExtraRow={(row) =>
-        editingId === row.original.id ? editForm(row.original) : null
+        isDesktop && editingId === row.original.id
+          ? editForm(row.original)
+          : null
       }
       renderMobileCard={mobileCard}
       renderMobileExtra={(row) =>
-        editingId === row.original.id ? (
+        !isDesktop && editingId === row.original.id ? (
           <div className="mt-4 rounded-[20px] border border-ink/10 bg-white p-4">
             {editForm(row.original)}
           </div>

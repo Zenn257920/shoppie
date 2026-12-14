@@ -44,9 +44,42 @@ export function EditProductForm({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(partial),
     });
-    const data = (await res.json()) as { error?: string };
+    const data = (await res.json()) as {
+      error?: string;
+      imageUrl?: string | null;
+      galleryImages?: { url: string }[];
+    };
     if (!res.ok) throw new Error(data.error ?? "Could not save the photo");
     refreshAfterSave();
+    return data;
+  }
+
+  /**
+   * Persist a main-photo change and VERIFY the server actually stored
+   * the new URL (the PATCH response is the updated product). A 200
+   * whose imageUrl is still the old photo must surface as an error —
+   * never as a "Photo saved" toast over an unchanged preview
+   * (Kaung, 2026-12-14).
+   */
+  async function handleMainPhotoChange(url: string | null) {
+    const updated = await patchProduct({ imageUrl: url });
+    if ((updated.imageUrl ?? null) !== url) {
+      throw new Error(
+        "The photo did not save — the shop still has the previous photo. Please try uploading again.",
+      );
+    }
+  }
+
+  /** Same verification for the gallery list. */
+  async function handleGalleryChange(images: { url: string }[]) {
+    const updated = await patchProduct({ galleryImages: images });
+    const saved = (updated.galleryImages ?? []).map((image) => image.url);
+    const wanted = images.map((image) => image.url);
+    if (JSON.stringify(saved) !== JSON.stringify(wanted)) {
+      throw new Error(
+        "The gallery did not save — please try uploading again.",
+      );
+    }
   }
 
   async function handleSubmit(values: ProductFormValues): Promise<string> {
@@ -83,8 +116,8 @@ export function EditProductForm({
       onSubmit={handleSubmit}
       onSubmitted={refreshAfterSave}
       onCancel={onClose}
-      onMainPhotoChange={(url) => patchProduct({ imageUrl: url })}
-      onGalleryChange={(images) => patchProduct({ galleryImages: images })}
+      onMainPhotoChange={handleMainPhotoChange}
+      onGalleryChange={handleGalleryChange}
     />
   );
 }

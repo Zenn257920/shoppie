@@ -175,6 +175,13 @@ export function ProductFormFields({
   const [imageUrl, setImageUrl] = useState<string | null>(
     initial.imageUrl ?? null,
   );
+  /** Last main-photo URL known to be persisted (edit mode). The
+   * "Photo saved" badge shows only when the preview matches this —
+   * it used to show whenever any photo was present, even one that
+   * had never reached the DB (Kaung, 2026-12-14). */
+  const [savedImageUrl, setSavedImageUrl] = useState<string | null>(
+    initial.imageUrl ?? null,
+  );
   const [isSample, setIsSample] = useState(initial.isSample ?? false);
   const [uploading, setUploading] = useState(false);
   /** Index of the variant row whose photo is uploading (null = none).
@@ -275,6 +282,7 @@ export function ProductFormFields({
       // DB still held the old URL).
       if (onMainPhotoChange) {
         await onMainPhotoChange(url);
+        setSavedImageUrl(url);
         dispatch(showToast("Photo saved"));
       } else {
         dispatch(showToast("Photo uploaded"));
@@ -300,6 +308,7 @@ export function ProductFormFields({
     setUploading(true);
     try {
       await onMainPhotoChange(null);
+      setSavedImageUrl(null);
       dispatch(showToast("Photo removed"));
     } catch (e) {
       setImageUrl(previous);
@@ -435,6 +444,7 @@ export function ProductFormFields({
     setBasePrice("");
     setCategory("");
     setImageUrl(null);
+    setSavedImageUrl(null);
     setGalleryImages([]);
     setIsSample(false);
     setVariants([emptyRow(), emptyRow()]);
@@ -498,6 +508,7 @@ export function ProductFormFields({
     setSubmitting(true);
     try {
       const message = await onSubmit(parsed.data);
+      setSavedImageUrl(imageUrl);
       // Success is a toast now (the old inline success Badge is gone);
       // field errors stay inline below their fields.
       dispatch(showToast(message));
@@ -649,7 +660,9 @@ export function ProductFormFields({
           {imageUrl && !photoError && (
             <Badge variant="accent">
               {onMainPhotoChange
-                ? "Photo saved"
+                ? imageUrl === savedImageUrl
+                  ? "Photo saved"
+                  : "Saving photo…"
                 : "Photo uploaded — saves with the product"}
             </Badge>
           )}
