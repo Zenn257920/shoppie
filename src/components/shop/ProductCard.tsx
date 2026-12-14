@@ -88,7 +88,7 @@ export function ProductCard({
             <img
               src={product.imageUrl}
               alt={product.name}
-              className="h-full w-full object-contain p-[10%]"
+              className="h-full w-full object-cover p-[10%]"
             />
           ) : (
             <span className="font-display text-6xl font-extrabold text-ink/40">{product.name.charAt(0)}</span>

@@ -54,7 +54,7 @@ function getTransporter(): Transporter {
   return transporter;
 }
 
-async function sendMail(options: {
+export async function sendMail(options: {
   to: string;
   subject: string;
   text: string;

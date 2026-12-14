@@ -2,6 +2,10 @@
 
 export const SHOP_NAME = "Shoppie";
 
+// Canonical site origin — metadataBase, sitemap/robots and email
+// links all build from this, never a hardcoded copy.
+export const SHOP_URL = "https://shoppie.kaunghtetzanthar.com";
+
 export const ORDER_STATUSES = [
   "pending",
   "confirmed",

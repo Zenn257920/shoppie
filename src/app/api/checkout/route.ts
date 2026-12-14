@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
 import { revalidateTag } from "next/cache";
 import { eq, inArray, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
@@ -10,6 +10,7 @@ import { variantPrice } from "@/lib/utils";
 import { checkoutSchema } from "@/lib/checkout-schema";
 import { getCurrentUser } from "@/lib/auth";
 import { claimProofForOrder, releaseProofClaim } from "@/lib/proofs";
+import { notifyOrderPlaced } from "@/lib/order-emails";
 
 interface CheckoutItem {
   variantId: string;
@@ -262,6 +263,25 @@ export async function POST(req: NextRequest) {
     revalidateTag("admin-products");
     revalidateTag("shop-products");
     revalidateTag("my-orders");
+    // Order emails (admin notification + customer confirmation) run
+    // after the response is sent: Gmail SMTP latency never delays
+    // checkout, and notifyOrderPlaced swallows its own failures, so
+    // a mail problem can never fail an order that already succeeded.
+    after(async () => {
+      await notifyOrderPlaced({
+        orderId,
+        customerName,
+        customerPhone,
+        customerEmail: sessionUser.email,
+        deliveryAddress,
+        deliveryZoneName: `${zone.name} (${zone.nameEn})`,
+        deliveryEta: zone.eta,
+        deliveryFeeKyats: zone.feeKyats,
+        paymentMethod,
+        totalAmount: total,
+        lines,
+      });
+    });
     return NextResponse.json({ order: created[0] }, { status: 201 });
   } catch (error) {
     // The order failed after the proof was claimed — release the

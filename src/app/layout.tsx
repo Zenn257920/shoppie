@@ -3,7 +3,7 @@ import { Baloo_2, Nunito, Noto_Sans_Myanmar, Playfair_Display } from "next/font/
 import "./globals.css";
 import { Providers } from "@/store/Providers";
 import { AuthGate } from "@/components/shop/AuthGate";
-import { SHOP_NAME } from "@/lib/constants";
+import { SHOP_NAME, SHOP_URL } from "@/lib/constants";
 
 const baloo = Baloo_2({
   variable: "--font-baloo",
@@ -29,9 +29,34 @@ const playfair = Playfair_Display({
   style: ["normal", "italic"],
 });
 
+const SITE_DESCRIPTION =
+  "Online clothes shop in Myanmar — browse clothes, order online, pay by Cash on Delivery, KBZPay or WavePay. Flat 5,000 Ks delivery per order.";
+
 export const metadata: Metadata = {
-  title: `${SHOP_NAME} — Online Shop`,
-  description: "Clothes shop — browse, order, pay by COD, KBZPay or WavePay.",
+  metadataBase: new URL(SHOP_URL),
+  title: {
+    default: `${SHOP_NAME} — Online Shop`,
+    template: `%s | ${SHOP_NAME}`,
+  },
+  description: SITE_DESCRIPTION,
+  // Share previews (Facebook / Messenger are the main traffic route):
+  // product pages override title/description/image via
+  // generateMetadata in src/app/products/[id]/page.tsx.
+  openGraph: {
+    type: "website",
+    siteName: SHOP_NAME,
+    title: `${SHOP_NAME} — Online Shop`,
+    description: SITE_DESCRIPTION,
+    url: SHOP_URL,
+    locale: "my_MM",
+    images: [{ url: "/shoppie-logo.png", alt: SHOP_NAME }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: `${SHOP_NAME} — Online Shop`,
+    description: SITE_DESCRIPTION,
+    images: ["/shoppie-logo.png"],
+  },
 };
 
 export default function RootLayout({
