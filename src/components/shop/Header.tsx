@@ -4,6 +4,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useSelector } from "react-redux";
+import { motion } from "framer-motion";
+import { SOFT_SPRING } from "./motion";
 import { LogOut, ShoppingBag } from "lucide-react";
 import { signOut, useSession } from "@/lib/auth-client";
 import { selectCartCount } from "@/store/cartSlice";
@@ -144,7 +146,19 @@ export function Header() {
             >
               <ShoppingBag className="size-4" />
               <span className="hidden sm:inline">{t("nav.cart")}</span>
-              {cartCount > 0 && <Badge className="ml-1 size-5 justify-center bg-brand p-0 text-white">{cartCount}</Badge>}
+              {cartCount > 0 && (
+                <motion.span
+                  key={cartCount}
+                  initial={{ scale: 0.55 }}
+                  animate={{ scale: 1 }}
+                  transition={SOFT_SPRING}
+                  className="ml-1 inline-flex"
+                >
+                  <Badge className="size-5 justify-center bg-brand p-0 text-white">
+                    {cartCount}
+                  </Badge>
+                </motion.span>
+              )}
             </Link>
           </Button>
           {session?.user ? (

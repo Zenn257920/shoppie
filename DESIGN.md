@@ -208,7 +208,8 @@ Keep the layout (brand left, nav centre, cart + login right). Restyle only:
 
 ## 8. Motion
 
-CSS transitions only. **Do not add framer-motion or any new dependency.**
+Superseded by §27 (2026-12-15): Framer Motion carries the shop's
+motion now. The original rule was:
 - Card hover: lift + slight tilt (see §5).
 - Buttons: no colour change on hover.
 - Page/section entrances: a single gentle fade + slide-up on mount
@@ -973,3 +974,45 @@ production Neon via HTTP driver before the code push): `reviews`.
   the footer. Closing with unsaved Save-only changes confirms first
   (auto-saved photo/gallery changes never count as unsaved).
 - Admin stays English; shop-front UI unchanged by this section.
+
+## 27. Motion — Framer Motion (added 2026-12-15 — demo approved "လုပ်ပေး")
+
+Kaung: the site felt static ("အသေဖြစ်နေတယ်"). §8's "CSS only, do
+not add framer-motion" is superseded — framer-motion (already
+installed for AuthCard) now carries the shop's motion. The approved
+demo (`shoppie-animation-demo`) is the feel reference.
+
+- **One curve everywhere:** cubic-bezier(0.22, 1, 0.36, 1),
+  0.4–0.7s, 12–24px travel, no bounce — except the toast and the
+  header cart badge, which use a soft spring. Primitives live in
+  `src/components/shop/motion.tsx` (`EASE`, `SOFT_SPRING`, `Reveal`).
+- **Transform/opacity only.** No layout shift: reveals wrap blocks
+  whose space is already reserved, the card action row slides
+  within its reserved space, the detail gallery crossfades inside
+  its fixed aspect box.
+- **Home:** hero eyebrow → headline → subline → CTA fade + rise
+  staggered on load (short delays, headline readable at once);
+  hero gallery photos fade + scale 0.97 → 1 staggered; section
+  headings, category tiles, product cards, stats, campaign and
+  info columns reveal on scroll (`whileInView`, once).
+- **Cards:** image zoom 1.04 on hover, action row slides up on
+  hover (desktop only — mobile keeps the 2026-12-14 layout exactly:
+  SAVE heart-only, name full width, equal image heights), tap
+  scale, SAVE heart pops on toggle.
+- **Overlays:** QuickAdd modal backdrop fade + panel scale
+  0.96 → 1 pop with exit; toast soft-spring drop with exit; admin
+  product drawer springs in (exit stays instant unmount).
+- **Cart page** (there is no cart drawer): line items layout-
+  animate on remove, quantity number ticks on change; header cart
+  badge pops when the count changes.
+- **Buttons:** shared `Button` tap scale 0.97 with a 150ms
+  transform transition (covers CTAs, QUICK ADD, Add to cart).
+- **Reduced motion:** `MotionConfig reducedMotion="user"` in
+  Providers — transform animations drop out for
+  prefers-reduced-motion users; opacity fades remain. The CSS
+  `main` entrance keeps its own reduced-motion guard.
+- **No page-transition template:** `template.tsx` would wrap every
+  route in a transforming div — the containing-block trap the
+  QuickAdd portal exists to avoid (fixed drawer/modal misplace
+  mid-animation) — for a fade the CSS `main` entrance already
+  covers on first load. Revisit only with that solved.

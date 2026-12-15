@@ -15,6 +15,8 @@ import { DeliveryInfo } from "@/components/shop/DeliveryPaymentInfo";
 import { DeliveryZoneSelect } from "@/components/shop/DeliveryZoneSelect";
 import { Button } from "@/components/ui/button";
 import CartLoading from "./loading";
+import { AnimatePresence, motion } from "framer-motion";
+import { EASE, SOFT_SPRING } from "@/components/shop/motion";
 import {
   clearCart,
   removeFromCart,
@@ -95,9 +97,15 @@ export default function CartPage() {
 
       <div className="grid gap-6 lg:grid-cols-[1fr_320px] lg:items-start">
         <ul className="space-y-3">
+          <AnimatePresence initial={false}>
           {items.map((item, index) => (
-            <li
+            <motion.li
               key={item.variantId}
+              layout
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, x: -28 }}
+              transition={{ duration: 0.35, ease: EASE }}
               className="flex flex-wrap items-center gap-3 rounded border border-ink/10 bg-surface p-3 sm:flex-nowrap"
             >
               <div
@@ -141,9 +149,15 @@ export default function CartPage() {
                   >
                     <Minus />
                   </Button>
-                  <span className="w-6 text-center font-bold">
+                  <motion.span
+                    key={item.quantity}
+                    initial={{ opacity: 0, y: 6, scale: 0.85 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    transition={SOFT_SPRING}
+                    className="w-6 text-center font-bold"
+                  >
                     {item.quantity}
-                  </span>
+                  </motion.span>
                   <Button
                     type="button"
                     variant="secondary"
@@ -180,8 +194,9 @@ export default function CartPage() {
                   {t("cart.remove")}
                 </Button>
               </div>
-            </li>
+            </motion.li>
           ))}
+          </AnimatePresence>
         </ul>
 
         <aside className="rounded border border-ink/10 bg-surface p-5 lg:sticky lg:top-24">

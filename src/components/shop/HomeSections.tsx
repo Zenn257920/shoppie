@@ -14,6 +14,8 @@ import { HeroGallery, type GallerySlot } from "./HeroGallery";
 import { formatKs } from "@/lib/utils";
 import { DELIVERY_FEE_PER_ORDER_KYATS } from "@/lib/delivery-zones";
 import { useLanguage } from "@/lib/i18n";
+import { motion } from "framer-motion";
+import { EASE, Reveal } from "./motion";
 
 /** Small numbered eyebrow over a section title (DESIGN.md §22). */
 function Eyebrow({ index, label }: { index: string; label: string }) {
@@ -53,19 +55,42 @@ export function HomeHero({
           hero does not repeat it. In Myanmar mode the headline font
           switches via globals.css (html[data-lang="my"]). */}
       <section className="pb-10 pt-8 text-center sm:pt-12">
-        <p className="flex items-center justify-center gap-3 text-xs font-extrabold uppercase tracking-[0.34em] text-muted-foreground">
+        {/* Hero entrance (DESIGN.md §27): eyebrow, headline, subline
+            and CTA fade + rise in sequence on load — short delays so
+            the headline is readable almost immediately. */}
+        <motion.p
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.55, delay: 0.05, ease: EASE }}
+          className="flex items-center justify-center gap-3 text-xs font-extrabold uppercase tracking-[0.34em] text-muted-foreground"
+        >
           <span aria-hidden className="h-px w-10 bg-line" />
           {t("hero.eyebrow")}
           <span aria-hidden className="h-px w-10 bg-line" />
-        </p>
-        <h1 className="mx-auto mt-4 max-w-3xl font-serif text-[clamp(46px,8.4vw,92px)] font-semibold leading-[1.04]">
+        </motion.p>
+        <motion.h1
+          initial={{ opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.65, delay: 0.15, ease: EASE }}
+          className="mx-auto mt-4 max-w-3xl font-serif text-[clamp(46px,8.4vw,92px)] font-semibold leading-[1.04]"
+        >
           {t("hero.titleA")}
           <em className="italic text-brand">{t("hero.titleAccent")}</em>
-        </h1>
-        <p className="mx-auto mt-4 max-w-[560px] text-base text-ink-soft">
+        </motion.h1>
+        <motion.p
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.55, delay: 0.28, ease: EASE }}
+          className="mx-auto mt-4 max-w-[560px] text-base text-ink-soft"
+        >
           {t("hero.subline")}
-        </p>
-        <div className="mt-6 flex flex-wrap items-center justify-center gap-4">
+        </motion.p>
+        <motion.div
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.55, delay: 0.38, ease: EASE }}
+          className="mt-6 flex flex-wrap items-center justify-center gap-4"
+        >
           <Button asChild size="lg" className="group">
             <a href="#shop">
               {t("hero.cta")}
@@ -80,7 +105,7 @@ export function HomeHero({
           >
             {t("hero.browseCategories")}
           </a>
-        </div>
+        </motion.div>
         <HeroGallery slots={slots} />
       </section>
 
@@ -91,8 +116,8 @@ export function HomeHero({
         aria-label={t("stats.aria")}
         className="grid grid-cols-2 gap-y-6 border-y border-line py-6 md:grid-cols-4"
       >
-        {stats.map((s) => (
-          <div key={s.label} className="text-center">
+        {stats.map((s, i) => (
+          <Reveal key={s.label} delay={i * 0.07} y={12} className="text-center">
             <p className="font-display text-[clamp(24px,3.4vw,34px)] font-extrabold leading-none">
               {s.num}
               {s.unit && <span className="text-brand">{s.unit}</span>}
@@ -100,7 +125,7 @@ export function HomeHero({
             <p className="mt-2 text-xs font-extrabold uppercase tracking-[0.14em] text-muted-foreground">
               {s.label}
             </p>
-          </div>
+          </Reveal>
         ))}
       </section>
     </>
@@ -138,7 +163,8 @@ export function HomeCampaignInfo({
       {/* Campaign split: one real product photo against a warm panel,
           Baloo 2 uppercase headline (the Kestrel display treatment —
           deliberately not Playfair here, DESIGN.md §22). */}
-      <section className="mt-12 overflow-hidden rounded bg-panel md:grid md:grid-cols-2">
+      <Reveal className="mt-12">
+      <section className="overflow-hidden rounded bg-panel md:grid md:grid-cols-2">
         <div className="relative min-h-[320px] md:min-h-[420px]">
           {campaignImage ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -168,19 +194,23 @@ export function HomeCampaignInfo({
           </Button>
         </div>
       </section>
+      </Reveal>
 
       {/* 03 / Good to know — the delivery, payment and refund facts
           (all confirmed, same values as the cart/checkout info). */}
       <section id="delivery" className="mt-12 scroll-mt-24">
-        <Eyebrow index="03" label={t("info.eyebrow")} />
-        <h2 className="mt-2 font-serif text-[clamp(34px,5vw,52px)] font-semibold leading-tight">
-          {t("info.titleA")}
-          <em className="italic text-brand">{t("info.titleAccent")}</em>
-        </h2>
+        <Reveal>
+          <Eyebrow index="03" label={t("info.eyebrow")} />
+          <h2 className="mt-2 font-serif text-[clamp(34px,5vw,52px)] font-semibold leading-tight">
+            {t("info.titleA")}
+            <em className="italic text-brand">{t("info.titleAccent")}</em>
+          </h2>
+        </Reveal>
         <div className="mt-8 grid gap-8 md:grid-cols-3 md:divide-x md:divide-line">
           {infoColumns.map((c, i) => (
-            <div
+            <Reveal
               key={c.title}
+              delay={i * 0.08}
               className="md:px-6 md:first:pl-0 md:last:pr-0"
             >
               <span className="flex size-[22px] items-center justify-center rounded-full bg-brand text-xs font-extrabold text-white">
@@ -193,7 +223,7 @@ export function HomeCampaignInfo({
               {c.extra && (
                 <p className="mt-2 text-sm text-muted-foreground">{c.extra}</p>
               )}
-            </div>
+            </Reveal>
           ))}
         </div>
       </section>

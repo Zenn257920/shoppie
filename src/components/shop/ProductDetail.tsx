@@ -16,6 +16,8 @@ import { ProductCard, productPastel } from "@/components/shop/ProductCard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/lib/i18n";
+import { AnimatePresence, motion } from "framer-motion";
+import { EASE, Reveal } from "./motion";
 
 /**
  * Product detail: the main image follows the picked variant.
@@ -118,16 +120,25 @@ export function ProductDetail({ product }: { product: ProductWithVariants }) {
           className={`relative flex aspect-[4/5] items-center justify-center overflow-hidden rounded font-display text-6xl font-extrabold text-ink/40 ${productPastel(product.category, 0)}`}
         >
           {displayImage ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={displayImage}
-              alt={
-                !manualImage && selectedVariant
-                  ? `${product.name} (${selectedVariant.color})`
-                  : product.name
-              }
-              className="h-full w-full object-contain p-[10%]"
-            />
+            // Crossfade on thumbnail / variant change (DESIGN.md
+            // §27): absolute inset inside the fixed aspect box, so
+            // the swap never shifts layout.
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.img
+                key={displayImage}
+                src={displayImage}
+                alt={
+                  !manualImage && selectedVariant
+                    ? `${product.name} (${selectedVariant.color})`
+                    : product.name
+                }
+                initial={{ opacity: 0, scale: 1.015 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.3, ease: EASE }}
+                className="absolute inset-0 h-full w-full object-contain p-[10%]"
+              />
+            </AnimatePresence>
           ) : (
             product.name.charAt(0)
           )}
@@ -154,7 +165,7 @@ export function ProductDetail({ product }: { product: ProductWithVariants }) {
                     name: product.name,
                   })}
                   aria-pressed={isActive}
-                  className={`h-16 w-16 shrink-0 overflow-hidden rounded border-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-20 sm:w-20 ${productPastel(product.category, 0)} ${
+                  className={`h-16 w-16 shrink-0 overflow-hidden rounded border-2 transition-[color,border-color,transform] duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-20 sm:w-20 ${productPastel(product.category, 0)} ${
                     isActive
                       ? "border-ink"
                       : "border-line hover:border-ink/50"
@@ -287,22 +298,25 @@ export function RelatedProducts({
 
   return (
     <section className="mt-14" aria-label={t("related.aria")}>
-      <p className="text-xs font-extrabold uppercase tracking-[0.22em] text-muted-foreground">
-        <span className="text-brand">01</span> / {t("related.eyebrow")}
-      </p>
-      <h2 className="mt-2 font-serif text-[clamp(28px,4vw,40px)] font-semibold leading-tight">
-        {t("related.titleA")}
-        <em className="italic text-brand">{t("related.titleAccent")}</em>
-      </h2>
+      <Reveal>
+        <p className="text-xs font-extrabold uppercase tracking-[0.22em] text-muted-foreground">
+          <span className="text-brand">01</span> / {t("related.eyebrow")}
+        </p>
+        <h2 className="mt-2 font-serif text-[clamp(28px,4vw,40px)] font-semibold leading-tight">
+          {t("related.titleA")}
+          <em className="italic text-brand">{t("related.titleAccent")}</em>
+        </h2>
+      </Reveal>
       <div className="mt-6 grid grid-cols-2 gap-x-[26px] gap-y-[18px] md:grid-cols-3 lg:grid-cols-4">
         {products.map((p, index) => (
-          <ProductCard
-            key={p.id}
-            product={p}
-            index={index}
-            isSaved={savedIds.includes(p.id)}
-            onToggleSave={() => toggleSave(p.id)}
-          />
+          <Reveal key={p.id} delay={(index % 4) * 0.06} className="h-full">
+            <ProductCard
+              product={p}
+              index={index}
+              isSaved={savedIds.includes(p.id)}
+              onToggleSave={() => toggleSave(p.id)}
+            />
+          </Reveal>
         ))}
       </div>
     </section>

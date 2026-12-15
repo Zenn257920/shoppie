@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { QuickAddModal } from "./QuickAddModal";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/lib/i18n";
+import { AnimatePresence, motion } from "framer-motion";
+import { SOFT_SPRING } from "./motion";
 
 export const pastels = ["bg-lemon", "bg-blueberry", "bg-pistachio", "bg-strawberry", "bg-apricot"];
 export function productPastel(category: string, index: number) {
@@ -75,6 +77,9 @@ export function ProductCard({
 }) {
   const { t } = useLanguage();
   const [quickAddOpen, setQuickAddOpen] = useState(false);
+  // Bumped on every SAVE tap so the heart pops (DESIGN.md §27);
+  // starts at 0 = no pop on first render.
+  const [heartPop, setHeartPop] = useState(0);
   const price =
     product.minPrice === product.maxPrice
       ? formatKs(product.minPrice)
@@ -84,17 +89,17 @@ export function ProductCard({
   const colors = [...new Set(product.variants.map((v) => v.color))];
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="group flex h-full flex-col">
       <Link href={`/products/${product.id}`} className="block">
         <div
-          className={`relative flex aspect-square items-center justify-center overflow-hidden rounded ${productPastel(product.category, index)}`}
+          className={`relative flex aspect-square items-center justify-center overflow-hidden rounded transition-transform duration-150 active:scale-[0.99] ${productPastel(product.category, index)}`}
         >
           {product.imageUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={product.imageUrl}
               alt={product.name}
-              className="h-full w-full object-cover p-[10%]"
+              className="h-full w-full object-cover p-[10%] transition-transform duration-700 ease-out group-hover:scale-[1.04]"
             />
           ) : (
             <span className="font-display text-6xl font-extrabold text-ink/40">{product.name.charAt(0)}</span>
@@ -156,7 +161,10 @@ export function ProductCard({
           </div>
         </div>
       </Link>
-      <div className="mt-auto flex gap-2 pt-2">
+      {/* Desktop: the action row rests a touch low and slides up on
+          card hover (space is always reserved — no layout shift).
+          Mobile: always in place, exactly as the 2026-12-14 fix. */}
+      <div className="mt-auto flex gap-2 pt-2 transition-transform duration-300 ease-out sm:translate-y-1 sm:group-hover:translate-y-0">
         <Button
           type="button"
           size="sm"
@@ -172,7 +180,10 @@ export function ProductCard({
           variant="secondary"
           aria-pressed={isSaved}
           aria-label={isSaved ? t("card.saved") : t("card.save")}
-          onClick={onToggleSave}
+          onClick={() => {
+            setHeartPop((n) => n + 1);
+            onToggleSave?.();
+          }}
           className={cn(
             "h-11 min-h-[46px] shrink-0 rounded border-[1.5px] px-3 text-[11px] font-extrabold uppercase tracking-[0.06em] sm:px-4 sm:text-xs sm:tracking-[0.18em]",
             isSaved
@@ -180,15 +191,29 @@ export function ProductCard({
               : "border-ink",
           )}
         >
-          <Heart className={cn("size-4", isSaved && "fill-brand text-brand")} />
+          <motion.span
+            key={heartPop}
+            initial={{ scale: heartPop === 0 ? 1 : 0.55 }}
+            animate={{ scale: 1 }}
+            transition={SOFT_SPRING}
+            className="inline-flex"
+          >
+            <Heart className={cn("size-4", isSaved && "fill-brand text-brand")} />
+          </motion.span>
           {/* Heart-only below sm: the SAVE label + wide tracking
               overflowed the mobile card into its neighbour. */}
           <span className="hidden sm:inline">{t("card.save")}</span>
         </Button>
       </div>
-      {quickAddOpen && (
-        <QuickAddModal product={product} onClose={() => setQuickAddOpen(false)} />
-      )}
+      <AnimatePresence>
+        {quickAddOpen && (
+          <QuickAddModal
+            key="quick-add"
+            product={product}
+            onClose={() => setQuickAddOpen(false)}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }

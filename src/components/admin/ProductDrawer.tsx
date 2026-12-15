@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
+import { motion } from "framer-motion";
 
 /**
  * Slide-over drawer for the admin product add/edit form (approved demo,
@@ -25,13 +26,6 @@ export function ProductDrawer({
   onClose: () => void;
   children: ReactNode;
 }) {
-  // Mount closed, then flip open next frame so the slide transition runs.
-  const [open, setOpen] = useState(false);
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => setOpen(true));
-    return () => cancelAnimationFrame(frame);
-  }, []);
-
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") onClose();
@@ -47,18 +41,20 @@ export function ProductDrawer({
 
   return (
     <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label={title}>
-      <button
+      <motion.button
         type="button"
         aria-label="Close"
         onClick={onClose}
-        className={`absolute inset-0 h-full w-full cursor-default bg-ink/45 transition-opacity duration-200 ${
-          open ? "opacity-100" : "opacity-0"
-        }`}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.25 }}
+        className="absolute inset-0 h-full w-full cursor-default bg-ink/45"
       />
-      <div
-        className={`absolute top-0 right-0 flex h-dvh w-full flex-col bg-cream shadow-[-12px_0_32px_rgba(0,0,0,0.18)] transition-transform duration-300 ease-out sm:w-[560px] ${
-          open ? "translate-x-0" : "translate-x-full"
-        }`}
+      <motion.div
+        initial={{ x: "100%" }}
+        animate={{ x: 0 }}
+        transition={{ type: "spring", stiffness: 320, damping: 34 }}
+        className="absolute top-0 right-0 flex h-dvh w-full flex-col bg-cream shadow-[-12px_0_32px_rgba(0,0,0,0.18)] sm:w-[560px]"
       >
         <div className="flex items-start justify-between gap-3 border-b border-ink/10 bg-white px-4 py-3.5">
           <div className="min-w-0">
@@ -81,7 +77,7 @@ export function ProductDrawer({
           </button>
         </div>
         {children}
-      </div>
+      </motion.div>
     </div>
   );
 }

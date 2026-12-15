@@ -157,22 +157,8 @@ button:disabled {
   }
 }
 
-/* Toast entrance: gentle slide-down. The transform carries the -50%
-   centering, so the toast element itself has no translate class. */
-@keyframes toast-in {
-  from {
-    opacity: 0;
-    transform: translate(-50%, -8px);
-  }
-  to {
-    opacity: 1;
-    transform: translate(-50%, 0);
-  }
-}
-
-.toast-enter {
-  animation: toast-in 0.25s ease-out both;
-}
+/* Toast entrance/exit is Framer Motion now (Toast.tsx, DESIGN.md
+   §27) — the old .toast-enter keyframes are retired. */
 
 /* Quick-add modal entrance (same gentle fade + rise as page enter). */
 .quick-add-enter {

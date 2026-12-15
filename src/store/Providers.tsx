@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Provider } from "react-redux";
+import { MotionConfig } from "framer-motion";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { store } from "./store";
 import { addToCart, setDeliveryZone, type CartItem } from "./cartSlice";
@@ -73,7 +74,11 @@ export function Providers({ children }: { children: React.ReactNode }) {
 
   return (
     <Provider store={store}>
-      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      <QueryClientProvider client={queryClient}>
+        {/* DESIGN.md §27: one place for reduced-motion — transform
+            animations drop out for prefers-reduced-motion users. */}
+        <MotionConfig reducedMotion="user">{children}</MotionConfig>
+      </QueryClientProvider>
     </Provider>
   );
 }

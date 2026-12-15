@@ -4,6 +4,8 @@ import { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { pastels } from "./ProductCard";
 import { useLanguage } from "@/lib/i18n";
+import { motion } from "framer-motion";
+import { EASE } from "./motion";
 
 /**
  * Hero gallery (Kestrel × Lunera — DESIGN.md §22): the shop's real
@@ -33,8 +35,14 @@ export function HeroGallery({ slots }: { slots: GallerySlot[] }) {
     <div className="mx-auto mt-10 max-w-3xl">
       <div className="flex items-end gap-2 sm:gap-3">
         {visible.map((slot, i) => (
-          <div
+          // Staggered fade + scale on load (DESIGN.md §27); paging
+          // re-keys the slots, so the row re-settles gently instead
+          // of snapping. Equal heights are untouched — transform only.
+          <motion.div
             key={`${slot.name}-${i}`}
+            initial={{ opacity: 0, scale: 0.97, y: 14 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            transition={{ duration: 0.65, delay: 0.45 + i * 0.09, ease: EASE }}
             className={`relative aspect-[3/4] flex-1 overflow-hidden rounded-[26px] border-[3px] border-white shadow-[0_10px_30px_rgba(23,20,15,0.12)] ${
               slot.src ? "" : pastels[slot.pastelIndex % pastels.length]
             }`}
@@ -51,7 +59,7 @@ export function HeroGallery({ slots }: { slots: GallerySlot[] }) {
                 {slot.name.charAt(0)}
               </span>
             )}
-          </div>
+          </motion.div>
         ))}
       </div>
       <div className="mt-4 flex items-center justify-center gap-3">
@@ -59,7 +67,7 @@ export function HeroGallery({ slots }: { slots: GallerySlot[] }) {
           type="button"
           aria-label={t("gallery.prev")}
           onClick={() => setOffset((o) => (o - 1 + n) % n)}
-          className="flex size-10 items-center justify-center rounded-full border border-line bg-surface text-ink transition-colors hover:border-ink"
+          className="flex size-10 items-center justify-center rounded-full border border-line bg-surface text-ink transition-[color,border-color,transform] duration-150 hover:border-ink active:scale-95"
         >
           <ChevronLeft className="size-5" />
         </button>
@@ -71,7 +79,7 @@ export function HeroGallery({ slots }: { slots: GallerySlot[] }) {
           type="button"
           aria-label={t("gallery.next")}
           onClick={() => setOffset((o) => (o + 1) % n)}
-          className="flex size-10 items-center justify-center rounded-full border border-line bg-surface text-ink transition-colors hover:border-ink"
+          className="flex size-10 items-center justify-center rounded-full border border-line bg-surface text-ink transition-[color,border-color,transform] duration-150 hover:border-ink active:scale-95"
         >
           <ChevronRight className="size-5" />
         </button>

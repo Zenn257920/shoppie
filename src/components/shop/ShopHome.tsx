@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/lib/i18n";
+import { Reveal } from "./motion";
 
 /** localStorage key for the SAVE toggle on product cards. */
 const SAVED_KEY = "shoppie:saved:v1";
@@ -111,28 +112,30 @@ export function ShopHome({
           product photo (or a pastel panel) and the product count.
           Tapping a tile filters the grid below. */}
       <section id="categories" className="mt-12 scroll-mt-24">
-        <Eyebrow index="01" label={t("home.categoriesEyebrow")} />
-        <h2 className="mt-2 font-serif text-[clamp(34px,5vw,52px)] font-semibold leading-tight">
-          {t("home.categoriesTitleA")}
-          <em className="italic text-brand">{t("home.categoriesTitleAccent")}</em>
-        </h2>
+        <Reveal>
+          <Eyebrow index="01" label={t("home.categoriesEyebrow")} />
+          <h2 className="mt-2 font-serif text-[clamp(34px,5vw,52px)] font-semibold leading-tight">
+            {t("home.categoriesTitleA")}
+            <em className="italic text-brand">{t("home.categoriesTitleAccent")}</em>
+          </h2>
+        </Reveal>
         {/* Two columns even on mobile (2026-12-14): tiles sit side
             by side with identical aspect boxes, so image sizes
             match; the old full-width stacked aspect-video tiles
             cropped portrait clothes photos hard. */}
         <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3">
-          {categories.map((c) => {
+          {categories.map((c, tileIndex) => {
             const inCategory = products.filter((p) => p.category === c);
             const withPhoto = inCategory.find((p) => p.imageUrl);
             const active = category === c;
             return (
+              <Reveal key={c} delay={tileIndex * 0.07}>
               <button
-                key={c}
                 type="button"
                 onClick={() => pickCategory(c)}
                 aria-pressed={active}
                 className={cn(
-                  "group block text-left",
+                  "group block w-full text-left transition-transform duration-150 active:scale-[0.98]",
                   active && "outline-2 outline-brand",
                 )}
               >
@@ -149,7 +152,7 @@ export function ShopHome({
                     <img
                       src={withPhoto.imageUrl}
                       alt=""
-                      className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                      className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
                     />
                   ) : (
                     <span className="absolute inset-0 flex items-center justify-center font-display text-6xl font-extrabold text-ink/40">
@@ -176,6 +179,7 @@ export function ShopHome({
                   </span>
                 </span>
               </button>
+              </Reveal>
             );
           })}
         </div>
@@ -184,13 +188,13 @@ export function ShopHome({
       {/* 02 / The most reached for — search + category chips + grid. */}
       <section id="shop" className="mt-12 scroll-mt-24">
         <div className="mb-4 flex items-end justify-between gap-4">
-          <div>
+          <Reveal>
             <Eyebrow index="02" label={t("home.editEyebrow")} />
             <h2 className="mt-2 font-serif text-[clamp(34px,5vw,52px)] font-semibold leading-tight">
               {t("home.editTitleA")}
               <em className="italic text-brand">{t("home.editTitleAccent")}</em>
             </h2>
-          </div>
+          </Reveal>
           <button
             type="button"
             onClick={() => {
@@ -242,13 +246,14 @@ export function ShopHome({
         ) : (
           <div className="grid grid-cols-2 gap-x-[26px] gap-y-[18px] md:grid-cols-3 lg:grid-cols-4">
             {filtered.map((p, index) => (
-              <ProductCard
-                key={p.id}
-                product={p}
-                index={index}
-                isSaved={savedIds.includes(p.id)}
-                onToggleSave={() => toggleSave(p.id)}
-              />
+              <Reveal key={p.id} delay={(index % 4) * 0.06} className="h-full">
+                <ProductCard
+                  product={p}
+                  index={index}
+                  isSaved={savedIds.includes(p.id)}
+                  onToggleSave={() => toggleSave(p.id)}
+                />
+              </Reveal>
             ))}
           </div>
         )}
