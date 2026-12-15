@@ -1016,3 +1016,39 @@ demo (`shoppie-animation-demo`) is the feel reference.
   QuickAdd portal exists to avoid (fixed drawer/modal misplace
   mid-animation) — for a fade the CSS `main` entrance already
   covers on first load. Revisit only with that solved.
+
+## 28. Admin Orders cards (added 2026-12-15 — demo approved "လုပ်")
+
+Kaung: the Orders table was cramped — Items wrapped into a tall
+narrow stack, the Update dropdown clipped at the right edge, the
+search pill looked broken. Same language as the Products redesign
+(§26), demo `shoppie-admin-demo/admin-orders-demo.html`.
+
+- **Header:** "Orders" + stat chips (Pending count, Delivering
+  count, Today revenue — non-cancelled, totals incl. delivery fee,
+  Yangon date, same basis as the dashboard sales chart).
+- **Filter bar:** round search pill (same haystack as before: id,
+  customer, phone, address, payment, status, item names) + status
+  pills with counts (All/Pending/Confirmed/Delivering/Delivered/
+  Cancelled, active = ink-filled, horizontal scroll on mobile) +
+  compact sort select (newest/oldest/total — replaces the sortable
+  Order/Total headers). The Columns selector is gone with the
+  table; pagination stays (10/page, Previous/Next).
+- **Order = card row, no table:** id + date/time, customer + phone,
+  items summary truncated to one line + payment label, total Ks
+  bold right with item count, coloured status pill with dot,
+  chevron. Mobile stacks id/status, customer/total, items/chevron.
+  ONE responsive card instance per order — the DataTable
+  dual-render is not used here (§26 stale-twin rule).
+- **Click expands the detail** (Framer Motion height, §27 curve):
+  items with per-item totals, subtotal / delivery / discount
+  (promo code) / total breakdown (delivery fee derived from the
+  snapshotted total — there is no fee column), customer address +
+  phone, payment method, ink "View payment proof" pill (private
+  proof flow unchanged), promo tag, cancelled note, full order id.
+- **Update status = segmented buttons** (all five, current =
+  ink-filled) replacing the clipped dropdown. Same PATCH +
+  refetch + toast, same rules as the dropdown: every status
+  selectable from every status, no confirm step, stock follows
+  via `src/lib/order-stock.ts`.
+- Admin stays English; shop-front and My Orders unchanged.
