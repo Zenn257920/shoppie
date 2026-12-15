@@ -41,9 +41,7 @@ export type Lang = "en" | "my";
 const STORAGE_KEY = "shoppie-lang";
 
 const en = {
-  // Header + announcement bar
-  "announce.flat": "Flat delivery",
-  "announce.rest": "per order · Yangon in 2 days · COD / KBZPay / WavePay",
+  // Header
   "nav.shop": "Shop",
   "nav.myOrders": "My orders",
   "nav.ordersShort": "Orders",
@@ -391,8 +389,6 @@ const en = {
 export type TranslationKey = keyof typeof en;
 
 const my: Record<TranslationKey, string> = {
-  "announce.flat": "ပို့ခ အသေ",
-  "announce.rest": "တစ်အော်ဒါလျှင် · ရန်ကုန် ၂ ရက်အတွင်း · COD / KBZPay / WavePay",
   "nav.shop": "ဆိုင်",
   "nav.myOrders": "ကျွန်ုပ်၏အော်ဒါများ",
   "nav.ordersShort": "အော်ဒါများ",
