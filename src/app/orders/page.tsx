@@ -6,19 +6,16 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useDispatch, useSelector } from "react-redux";
 import { useQueryClient } from "@tanstack/react-query";
-import { RotateCcw, X } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import { Check, ChevronDown, RotateCcw, Search, X } from "lucide-react";
 import {
-  type ColumnDef,
-  type FilterFn,
-  type Row,
-} from "@tanstack/react-table";
-import {
+  ORDER_STATUSES,
   ORDER_STATUS_LABELS,
   type OrderStatus,
   type PaymentMethod,
 } from "@/lib/constants";
 import { useLanguage, type TranslateFn } from "@/lib/i18n";
-import { formatKs, variantPrice } from "@/lib/utils";
+import { cn, formatKs, variantPrice } from "@/lib/utils";
 import type { OrderWithItems } from "@/lib/types";
 import { useSession } from "@/lib/auth-client";
 import { useMyOrders } from "@/hooks/useOrders";
@@ -28,61 +25,183 @@ import { showErrorToast, showToast } from "@/store/uiSlice";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  DataTable,
-  sortableHeader,
-} from "@/components/ui/data-table";
-import { Badge } from "@/components/ui/badge";
+  STATUS_BG_CLASS,
+  STATUS_DOT_CLASS,
+} from "@/components/ui/order-status-badge";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { EASE } from "@/components/shop/motion";
 
-/** Status badge colours — same mapping as ui/order-status-badge
- * (DESIGN.md §13), rendered locally here so the label can go
- * through t() for the EN/မြန်မာ toggle. Admin keeps the shared
- * component (English). */
-const STATUS_BADGE_CLASS: Record<OrderStatus, string> = {
-  pending: "bg-yellow-100 text-yellow-800",
-  confirmed: "bg-blue-100 text-blue-800",
-  delivering: "bg-orange-100 text-orange-800",
-  delivered: "bg-green-100 text-green-800",
-  cancelled: "bg-red-100 text-red-800",
+/**
+ * My orders (redesign 2026-12-15, demo approved "My Orders demo
+ * အတိုင်း လုပ်ပေး" — DESIGN.md §29). Customer order cards in the
+ * Admin Orders language (§28): one line per order (id/date, items
+ * summary, payment, total, status pill), click to expand the
+ * detail — status progress stepper, items + price breakdown,
+ * delivery address, payment method, Reorder, and Cancel while
+ * pending. The TanStack table + separate mobile card render are
+ * gone: ONE responsive card instance per order, repositioned by
+ * CSS only (the stale-twin lesson, §26).
+ *
+ * Behaviour preserved from the table version: global search (id,
+ * payment, address, status, item names), date/total sorting (now
+ * a compact select), pagination (10/page), reorder with live
+ * stock caps, pending-only cancel with the Burmese confirm dialog,
+ * EN/မြန်မာ i18n throughout. Status filter pills with counts are
+ * new (from the demo).
+ */
+
+const PAGE_SIZE = 10;
+
+/** The four journey steps shown in the expanded detail stepper.
+ * Cancelled orders show a cancelled note instead. */
+const STEPPER_STATUSES: OrderStatus[] = [
+  "pending",
+  "confirmed",
+  "delivering",
+  "delivered",
+];
+
+type SortKey = "newest" | "oldest" | "total-desc" | "total-asc";
+
+/** Status pill text colours on the soft STATUS_BG_CLASS tints —
+ * same mapping as Admin Orders; the label goes through t() so the
+ * EN/မြန်မာ toggle applies. */
+const STATUS_TEXT_CLASS: Record<OrderStatus, string> = {
+  pending: "text-yellow-800",
+  confirmed: "text-blue-800",
+  delivering: "text-orange-800",
+  delivered: "text-green-800",
+  cancelled: "text-red-800",
 };
 
-function StatusBadge({ status, t }: { status: string; t: TranslateFn }) {
-  const known = status in STATUS_BADGE_CLASS;
+const PAYMENT_LABELS: Record<string, string> = {
+  cod: "COD",
+  kbzpay: "KBZPay",
+  wavepay: "WavePay",
+};
+
+function StatusPill({ status, t }: { status: string; t: TranslateFn }) {
+  const known = status as OrderStatus;
+  const isKnown = status in STATUS_BG_CLASS;
   return (
-    <Badge
-      className={
-        known
-          ? STATUS_BADGE_CLASS[status as OrderStatus]
-          : "bg-muted text-muted-foreground"
-      }
+    <span
+      className={cn(
+        "inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-display text-[13px] font-bold whitespace-nowrap",
+        isKnown ? STATUS_BG_CLASS[known] : "bg-muted",
+        isKnown ? STATUS_TEXT_CLASS[known] : "text-muted-foreground",
+      )}
     >
-      {known ? t(`status.${status as OrderStatus}`) : status}
-    </Badge>
+      <span
+        className={cn(
+          "size-[7px] shrink-0 rounded-full",
+          isKnown ? STATUS_DOT_CLASS[known] : "bg-muted-foreground",
+        )}
+      />
+      {isKnown ? t(`status.${known}`) : status}
+    </span>
   );
 }
 
-/** Global search: order id, product names, payment method, status. */
-const myOrdersFilterFn: FilterFn<OrderWithItems> = (row, _columnId, query) => {
-  const o = row.original;
-  const haystack = [
-    o.id,
-    o.paymentMethod,
-    o.deliveryAddress,
-    ORDER_STATUS_LABELS[o.status as OrderStatus] ?? o.status,
-    ...o.items.map((it) => it.productName),
-  ]
-    .join(" ")
-    .toLowerCase();
-  return haystack.includes(String(query).toLowerCase());
-};
+/** "15 Dec 2026 · 1:05 PM" in the customer's local timezone. */
+function formatOrderDate(value: string | Date): string {
+  const date = new Date(value);
+  const day = new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).format(date);
+  const time = new Intl.DateTimeFormat("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(date);
+  return `${day} · ${time}`;
+}
+
+function itemsSubtotal(order: OrderWithItems): number {
+  return order.items.reduce((sum, it) => sum + it.priceEach * it.quantity, 0);
+}
+
+function itemsSummary(order: OrderWithItems): string {
+  return order.items
+    .map((it) => `${it.productName} (${it.size}, ${it.color}) ×${it.quantity}`)
+    .join("  +  ");
+}
+
+/**
+ * Order journey stepper: Pending → Confirmed → Delivering →
+ * Delivered. Completed steps are ink with a check, the current
+ * step is brand-orange with a soft ring; a delivered order shows
+ * every step completed. Cancelled orders never reach here — the
+ * detail shows a cancelled note instead.
+ */
+function StatusStepper({ status, t }: { status: string; t: TranslateFn }) {
+  const current = STEPPER_STATUSES.indexOf(status as OrderStatus);
+  return (
+    <ol
+      className="mb-5 flex"
+      aria-label={t(`status.${status as OrderStatus}`)}
+    >
+      {STEPPER_STATUSES.map((step, i) => {
+        const done = status === "delivered" || i < current;
+        const isCurrent = status !== "delivered" && i === current;
+        return (
+          <li key={step} className="relative min-w-0 flex-1 pt-0.5 text-center">
+            {i > 0 && (
+              <span
+                aria-hidden
+                className={cn(
+                  "absolute top-[13px] left-0 h-[3px] w-1/2",
+                  done || isCurrent ? "bg-ink" : "bg-ink/10",
+                )}
+              />
+            )}
+            {i < STEPPER_STATUSES.length - 1 && (
+              <span
+                aria-hidden
+                className={cn(
+                  "absolute top-[13px] right-0 h-[3px] w-1/2",
+                  done ? "bg-ink" : "bg-ink/10",
+                )}
+              />
+            )}
+            <span
+              aria-hidden
+              className={cn(
+                "relative z-10 mx-auto flex size-[26px] items-center justify-center rounded-full border-[2.5px] bg-white text-[13px] font-extrabold text-muted-foreground",
+                done && "border-ink bg-ink text-white",
+                isCurrent &&
+                  "border-brand bg-brand text-white shadow-[0_0_0_5px_var(--brand-soft)]",
+                !done && !isCurrent && "border-ink/10",
+              )}
+            >
+              {done ? <Check className="size-3.5" strokeWidth={3.5} /> : i + 1}
+            </span>
+            <span
+              className={cn(
+                "mt-[7px] block px-0.5 font-display text-[11px] leading-tight font-bold break-words text-muted-foreground sm:text-[12.5px]",
+                done && "text-ink",
+                isCurrent && "text-brand-deep",
+              )}
+            >
+              {t(`status.${step}`)}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
 
 /** My orders — the signed-in customer's own order history, newest
- * first. Guests are sent to /login: order history is account-only now
- * (the old guest track-by-phone form and /api/orders/track are gone).
- *
- * TanStack Table (DESIGN.md §16): sortable Date + Total, global
- * search, pagination, row expansion for delivery + payment detail.
- * Mobile cards are the same table rows — search and sort apply on
- * mobile too. */
+ * first. Guests are sent to /login: order history is account-only
+ * (the old guest track-by-phone form and /api/orders/track are
+ * gone). */
 export default function OrdersPage() {
   const { t } = useLanguage();
   const router = useRouter();
@@ -101,6 +220,11 @@ export default function OrdersPage() {
     null,
   );
   const [cancelling, setCancelling] = useState(false);
+  const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<string>("");
+  const [sort, setSort] = useState<SortKey>("newest");
+  const [page, setPage] = useState(0);
+  const [openId, setOpenId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isPending && !session?.user) router.push("/login?next=/orders");
@@ -291,69 +415,85 @@ export default function OrdersPage() {
     };
   }, [cancelTarget, cancelling]);
 
-  const columns = useMemo<ColumnDef<OrderWithItems, unknown>[]>(
-    () => [
-      {
-        id: "order",
-        header: t("orders.colOrder"),
-        accessorFn: (o) => o.id,
-        enableSorting: false,
-        cell: ({ row }) => (
-          <span className="font-bold">#{row.original.id.slice(0, 8)}</span>
-        ),
-      },
-      {
-        id: "date",
-        header: sortableHeader<OrderWithItems>(t("orders.colDate")),
-        accessorFn: (o) => new Date(o.createdAt).getTime(),
-        cell: ({ row }) => (
-          <span className="text-muted-foreground">
-            {new Date(row.original.createdAt).toLocaleString()}
-          </span>
-        ),
-      },
-      {
-        id: "items",
-        header: t("orders.colItems"),
-        accessorFn: (o) =>
-          o.items.map((it) => it.productName).join(", "),
-        enableSorting: false,
-        cell: ({ row }) => itemLines(row.original),
-      },
-      {
-        accessorKey: "totalAmount",
-        header: sortableHeader<OrderWithItems>(t("orders.colTotal")),
-        meta: { align: "right" },
-        cell: ({ row }) => (
-          <span className="font-display font-extrabold">
-            {formatKs(row.original.totalAmount)}
-          </span>
-        ),
-      },
-      {
-        accessorKey: "status",
-        header: t("orders.colStatus"),
-        enableSorting: false,
-        cell: ({ row }) => <StatusBadge status={row.original.status} t={t} />,
-      },
-      {
-        id: "actions",
-        header: "",
-        enableSorting: false,
-        // Action column: never in the Columns show/hide menu.
-        enableHiding: false,
-        cell: ({ row }) => (
-          <div className="flex flex-wrap gap-2">
-            {reorderButton(row.original)}
-            {cancelButton(row.original)}
+
+  const statusCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const o of orders ?? []) {
+      counts.set(o.status, (counts.get(o.status) ?? 0) + 1);
+    }
+    return counts;
+  }, [orders]);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const rows = (orders ?? []).filter((o) => {
+      if (statusFilter && o.status !== statusFilter) return false;
+      if (!q) return true;
+      const haystack = [
+        o.id,
+        o.paymentMethod,
+        PAYMENT_LABELS[o.paymentMethod] ?? "",
+        o.deliveryAddress,
+        ORDER_STATUS_LABELS[o.status as OrderStatus] ?? o.status,
+        o.status in STATUS_BG_CLASS ? t(`status.${o.status as OrderStatus}`) : "",
+        ...o.items.map((it) => it.productName),
+      ]
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(q);
+    });
+    const byDate = (a: OrderWithItems, b: OrderWithItems) =>
+      new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+    switch (sort) {
+      case "oldest":
+        return rows.sort(byDate);
+      case "total-desc":
+        return rows.sort((a, b) => b.totalAmount - a.totalAmount);
+      case "total-asc":
+        return rows.sort((a, b) => a.totalAmount - b.totalAmount);
+      default:
+        return rows.sort((a, b) => byDate(b, a));
+    }
+  }, [orders, query, statusFilter, sort, t]);
+
+  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const safePage = Math.min(page, pageCount - 1);
+  const pageRows = filtered.slice(
+    safePage * PAGE_SIZE,
+    safePage * PAGE_SIZE + PAGE_SIZE,
+  );
+
+  function resetPage() {
+    setPage(0);
+  }
+
+  const header = (
+    <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
+      <h1 className="font-display text-[28px] leading-none font-extrabold tracking-[-0.02em] sm:text-[34px]">
+        {t("orders.title")}
+      </h1>
+      {orders && orders.length > 0 && (
+        <span className="text-[13px] font-extrabold text-muted-foreground">
+          {t("orders.countNote", { count: orders.length })}
+          {sort === "newest" && ` · ${t("orders.sortNewest")}`}
+        </span>
+      )}
+    </div>
+  );
+
+  const skeletons = (
+    <ul className="space-y-2.5" aria-label={t("orders.loadingAria")}>
+      {[0, 1, 2].map((i) => (
+        <li key={i} className="rounded-2xl border border-ink/10 bg-white p-4">
+          <div className="flex justify-between gap-2">
+            <Skeleton className="h-5 w-40 sm:w-56" />
+            <Skeleton className="h-7 w-24 rounded-full sm:w-32" />
           </div>
-        ),
-      },
-    ],
-    // reorderButton reads reorderingId + handleReorder, so the column
-    // definitions must refresh when either changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [handleReorder, reorderingId, t],
+          <Skeleton className="mt-2 h-4 w-full max-w-72" />
+          <Skeleton className="mt-3 h-4 w-2/3" />
+        </li>
+      ))}
+    </ul>
   );
 
   // While the session loads — or for a guest on the way to /login —
@@ -361,21 +501,8 @@ export default function OrdersPage() {
   if (isPending || !session?.user) {
     return (
       <div>
-        <h1 className="mb-4 font-serif text-2xl font-semibold">
-          {t("orders.title")}
-        </h1>
-        <ul className="space-y-4" aria-label={t("orders.loadingAria")}>
-          {[0, 1].map((i) => (
-            <li key={i} className="rounded border border-ink/10 bg-surface p-4">
-              <div className="flex justify-between gap-2">
-                <Skeleton className="h-5 w-48" />
-                <Skeleton className="h-5 w-20 rounded-full" />
-              </div>
-              <Skeleton className="mt-2 h-4 w-64" />
-              <Skeleton className="mt-3 h-4 w-3/4" />
-            </li>
-          ))}
-        </ul>
+        {header}
+        {skeletons}
       </div>
     );
   }
@@ -385,12 +512,10 @@ export default function OrdersPage() {
     return (
       <Button
         type="button"
-        variant="secondary"
-        size="sm"
         disabled={reorderingId !== null}
         aria-label={t("orders.reorderAria", { id: order.id.slice(0, 8) })}
         onClick={() => void handleReorder(order)}
-        className="border-[1.5px] border-ink"
+        className="bg-ink px-5 text-white hover:bg-ink max-sm:flex-1"
       >
         <RotateCcw />
         {busy ? t("orders.adding") : t("orders.reorder")}
@@ -407,10 +532,9 @@ export default function OrdersPage() {
       <Button
         type="button"
         variant="secondary"
-        size="sm"
         aria-label={t("orders.cancelAria", { id: order.id.slice(0, 8) })}
         onClick={() => setCancelTarget(order)}
-        className="border-[1.5px] border-ink text-destructive"
+        className="border-[1.5px] border-destructive bg-white text-destructive hover:bg-white max-sm:flex-1"
       >
         <X />
         {t("orders.cancel")}
@@ -418,94 +542,97 @@ export default function OrdersPage() {
     );
   }
 
-  /** Promo discount line (batch 2), shown only when a code actually
-   * took money off — the total already includes it. */
-  function promoLine(order: OrderWithItems) {
-    if (order.discountAmount <= 0) return null;
-    return (
-      <p className="text-sm">
-        <span className="font-bold">
-          {t("orders.promoLine", {
-            code: order.promoCode ? ` ${order.promoCode}` : "",
-          })}
-        </span>
-        <span className="font-display font-bold text-brand">
-          −{formatKs(order.discountAmount)}
-        </span>
-      </p>
-    );
-  }
-
-  function itemLines(order: OrderWithItems) {
-    return (
-      <ul className="space-y-1 text-sm">
-        {order.items.map((it) => (
-          <li key={it.id}>
-            {it.productName} ({it.size}, {it.color}) × {it.quantity} —{" "}
-            {formatKs(it.priceEach * it.quantity)}
-          </li>
-        ))}
-      </ul>
-    );
-  }
-
   function orderDetail(order: OrderWithItems) {
+    const subtotal = itemsSubtotal(order);
+    // No delivery-fee column: total was snapshotted at checkout as
+    // subtotal − discount + fee, so the fee is what remains.
+    const deliveryFee = order.totalAmount - subtotal + order.discountAmount;
     return (
-      <div className="space-y-1 text-sm">
-        <p>
-          <span className="font-bold">{t("orders.deliverTo")}</span>
-          {order.deliveryAddress}
-        </p>
-        <p>
-          <span className="font-bold">{t("orders.payment")}</span>
-          {t(`pay.${order.paymentMethod as PaymentMethod}`)}
-        </p>
-        {promoLine(order)}
-        <p className="break-all text-muted-foreground">
-          {t("orders.orderIdLine", { id: order.id })}
-        </p>
-      </div>
-    );
-  }
-
-  function mobileCard(row: Row<OrderWithItems>) {
-    const o = row.original;
-    return (
-      <div className="rounded border border-ink/10 bg-surface p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="font-bold">
-            {t("orders.mobileTitle", {
-              id: o.id.slice(0, 8),
-              total: formatKs(o.totalAmount),
-            })}
+      <div className="border-t border-ink/10 bg-[#FCFBF8] p-4 sm:p-[18px]">
+        {order.status === "cancelled" ? (
+          <p className="mb-4 rounded-[10px] bg-red-100 px-3.5 py-2.5 text-[13.5px] leading-relaxed font-bold text-red-800">
+            {t("orders.cancelledNote")}
           </p>
-          <StatusBadge status={o.status} t={t} />
-        </div>
-        <p className="mt-1 break-words text-sm text-muted-foreground">
-          {new Date(o.createdAt).toLocaleString()} ·{" "}
-          {t(`pay.${o.paymentMethod as PaymentMethod}`)} ·{" "}
-          {o.deliveryAddress}
-        </p>
-        <div className="mt-2">{itemLines(o)}</div>
-        {o.discountAmount > 0 && <div className="mt-1">{promoLine(o)}</div>}
-        <div className="mt-3 flex flex-wrap gap-2">
-          {reorderButton(o)}
-          {cancelButton(o)}
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            aria-expanded={row.getIsExpanded()}
-            onClick={() => row.toggleExpanded()}
-          >
-            {row.getIsExpanded() ? t("orders.hideDetails") : t("orders.details")}
-          </Button>
-        </div>
-        {row.getIsExpanded() && (
-          <div className="mt-3 border-t border-ink/10 pt-3">
-            {orderDetail(o)}
-          </div>
+        ) : (
+          <StatusStepper status={order.status} t={t} />
         )}
+        <div className="grid gap-4 sm:gap-[22px] md:grid-cols-[1.25fr_1fr]">
+          <div>
+            <h3 className="mb-2.5 font-display text-sm font-bold tracking-wide text-muted-foreground uppercase">
+              {t("orders.colItems")}
+            </h3>
+            <ul>
+              {order.items.map((it) => (
+                <li
+                  key={it.id}
+                  className="flex justify-between gap-3 border-b border-dashed border-ink/10 py-2 text-sm font-bold"
+                >
+                  <span>
+                    {it.productName}{" "}
+                    <span className="text-[13px] text-muted-foreground">
+                      ({it.size}, {it.color}) × {it.quantity}
+                    </span>
+                  </span>
+                  <span className="whitespace-nowrap">
+                    {formatKs(it.priceEach * it.quantity)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <div className="pt-1.5 text-[13.5px] font-bold text-ink/80">
+              <p className="flex justify-between py-1">
+                <span>{t("orders.subtotal")}</span>
+                <span>{formatKs(subtotal)}</span>
+              </p>
+              <p className="flex justify-between py-1">
+                <span>{t("orders.deliveryFee")}</span>
+                <span>{deliveryFee > 0 ? formatKs(deliveryFee) : "—"}</span>
+              </p>
+              {order.discountAmount > 0 && (
+                <p className="flex justify-between py-1">
+                  <span>
+                    {t("orders.discount")}
+                    {order.promoCode ? ` (${order.promoCode})` : ""}
+                  </span>
+                  <span className="text-green-700">
+                    −{formatKs(order.discountAmount)}
+                  </span>
+                </p>
+              )}
+              <p className="mt-1.5 flex justify-between border-t-[1.5px] border-ink pt-2.5 font-display text-[17px] font-extrabold text-ink">
+                <span>{t("orders.colTotal")}</span>
+                <span>{formatKs(order.totalAmount)}</span>
+              </p>
+            </div>
+          </div>
+          <div>
+            <h3 className="mb-2.5 font-display text-sm font-bold tracking-wide text-muted-foreground uppercase">
+              {t("orders.deliverTo")}
+            </h3>
+            <p className="text-sm leading-relaxed font-bold break-words">
+              {order.deliveryAddress}
+              <br />
+              <span className="text-muted-foreground">
+                {t("orders.payment")}
+                {t(`pay.${order.paymentMethod as PaymentMethod}`)}
+              </span>
+            </p>
+            {order.promoCode && (
+              <p className="mt-2.5">
+                <span className="inline-block rounded-full bg-green-100 px-3 py-1 text-[12.5px] font-extrabold text-green-800">
+                  {t("orders.promoTag", { code: order.promoCode })}
+                </span>
+              </p>
+            )}
+            <p className="mt-3 text-xs break-all text-muted-foreground">
+              {t("orders.orderIdLine", { id: order.id })}
+            </p>
+          </div>
+        </div>
+        <div className="mt-4 flex flex-wrap gap-2.5 border-t border-ink/10 pt-4">
+          {reorderButton(order)}
+          {cancelButton(order)}
+        </div>
       </div>
     );
   }
@@ -577,26 +704,29 @@ export default function OrdersPage() {
     );
   }
 
+
+  const filterChips = [
+    { value: "", label: t("orders.all"), count: orders?.length ?? 0 },
+  ].concat(
+    ORDER_STATUSES.map((s) => ({
+      value: s as string,
+      label: t(`status.${s}`),
+      count: statusCounts.get(s) ?? 0,
+    })),
+  );
+
+  const sortOptions: { value: SortKey; label: string }[] = [
+    { value: "newest", label: t("orders.sortNewest") },
+    { value: "oldest", label: t("orders.sortOldest") },
+    { value: "total-desc", label: t("orders.sortTotalDesc") },
+    { value: "total-asc", label: t("orders.sortTotalAsc") },
+  ];
+
   return (
     <div>
-      <h1 className="mb-4 font-serif text-2xl font-semibold">
-        {t("orders.title")}
-      </h1>
+      {header}
 
-      {isLoading && (
-        <ul className="space-y-4" aria-label={t("orders.loadingAria")}>
-          {[0, 1].map((i) => (
-            <li key={i} className="rounded border border-ink/10 bg-surface p-4">
-              <div className="flex justify-between gap-2">
-                <Skeleton className="h-5 w-48" />
-                <Skeleton className="h-5 w-20 rounded-full" />
-              </div>
-              <Skeleton className="mt-2 h-4 w-64" />
-              <Skeleton className="mt-3 h-4 w-3/4" />
-            </li>
-          ))}
-        </ul>
-      )}
+      {isLoading && skeletons}
       {error && (
         <p className="text-sm font-bold text-destructive">
           {t("orders.loadFailed")}
@@ -611,15 +741,215 @@ export default function OrdersPage() {
         </div>
       )}
       {orders && orders.length > 0 && (
-        <DataTable
-          columns={columns}
-          data={orders}
-          searchPlaceholder={t("orders.searchPlaceholder")}
-          emptyMessage={t("orders.noResults")}
-          globalFilterFn={myOrdersFilterFn}
-          renderExpandedRow={(row) => orderDetail(row.original)}
-          renderMobileCard={mobileCard}
-        />
+        <>
+          {/* Search + status pills + sort */}
+          <div className="mb-3.5 flex flex-wrap items-center gap-2.5">
+            <label className="flex h-[42px] w-full min-w-0 items-center gap-2 rounded-full border-[1.5px] border-ink/10 bg-white px-4 transition-colors focus-within:border-ink sm:w-auto sm:max-w-[240px] sm:flex-1">
+              <Search
+                className="size-[17px] shrink-0 text-muted-foreground"
+                aria-hidden
+              />
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  resetPage();
+                }}
+                placeholder={t("orders.searchPlaceholder")}
+                aria-label={t("orders.searchPlaceholder")}
+                className="w-full bg-transparent text-[14.5px] font-semibold outline-none placeholder:text-muted-foreground/70"
+              />
+            </label>
+            <div
+              className="order-3 flex w-full min-w-0 gap-1.5 overflow-x-auto pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] xl:order-2 xl:w-auto xl:flex-1 [&::-webkit-scrollbar]:hidden"
+              role="group"
+              aria-label={t("orders.filterAria")}
+            >
+              {filterChips.map((chip) => {
+                const active = statusFilter === chip.value;
+                return (
+                  <button
+                    key={chip.value || "all"}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      setStatusFilter(chip.value);
+                      resetPage();
+                    }}
+                    className={cn(
+                      "flex shrink-0 items-center gap-1.5 rounded-full border-[1.5px] px-3.5 py-2 font-display text-sm font-bold transition-colors",
+                      active
+                        ? "border-ink bg-ink text-white"
+                        : "border-ink/10 bg-white hover:border-ink",
+                    )}
+                  >
+                    {chip.label}
+                    <span
+                      className={cn(
+                        "rounded-full px-2 py-px text-xs font-extrabold",
+                        active
+                          ? "bg-white/20 text-white"
+                          : "bg-cream text-muted-foreground",
+                      )}
+                    >
+                      {chip.count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            <Select
+              value={sort}
+              onValueChange={(value) => {
+                setSort(value as SortKey);
+                resetPage();
+              }}
+            >
+              <SelectTrigger
+                aria-label={t("orders.sortAria")}
+                className="order-2 flex-1 shrink-0 rounded-full bg-white sm:ml-auto sm:w-[190px] sm:flex-none xl:order-3 xl:ml-0"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {sortOptions.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Order cards */}
+          {pageRows.length === 0 ? (
+            <p className="rounded-2xl border-[1.5px] border-dashed border-ink/15 bg-white px-5 py-13 text-center font-bold text-muted-foreground">
+              {t("orders.noResults")}
+            </p>
+          ) : (
+            <div className="flex flex-col gap-2.5">
+              <AnimatePresence initial={false}>
+                {pageRows.map((order) => {
+                  const open = openId === order.id;
+                  const itemCount = order.items.reduce(
+                    (sum, it) => sum + it.quantity,
+                    0,
+                  );
+                  return (
+                    <motion.article
+                      key={order.id}
+                      layout
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -6 }}
+                      transition={{ duration: 0.35, ease: EASE }}
+                      className={cn(
+                        "overflow-hidden rounded-2xl border bg-white transition-[border-color,box-shadow]",
+                        open
+                          ? "border-ink shadow-[0_6px_24px_rgba(20,20,20,0.07)]"
+                          : "border-ink/10 hover:border-ink/25",
+                      )}
+                    >
+                      <button
+                        type="button"
+                        aria-expanded={open}
+                        onClick={() => setOpenId(open ? null : order.id)}
+                        className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 p-4 text-left md:grid-cols-[150px_minmax(0,1fr)_84px_112px_142px_24px] md:gap-x-3.5 md:px-[18px] md:py-[15px]"
+                      >
+                        <span className="col-start-1 row-start-1 min-w-0">
+                          <span className="font-display text-base font-extrabold">
+                            #{order.id.slice(0, 8)}
+                          </span>
+                          <span className="block text-[12.5px] font-bold text-muted-foreground">
+                            {formatOrderDate(order.createdAt)}
+                          </span>
+                        </span>
+                        <span className="col-start-1 row-start-2 min-w-0 md:col-start-2 md:row-start-1">
+                          <span className="block truncate text-[13.5px] font-semibold text-ink/80">
+                            {itemsSummary(order)}
+                          </span>
+                        </span>
+                        <span className="col-start-1 row-start-3 text-xs font-extrabold tracking-wide text-muted-foreground uppercase md:col-start-3 md:row-start-1">
+                          {PAYMENT_LABELS[order.paymentMethod] ??
+                            order.paymentMethod}
+                        </span>
+                        <span className="col-start-2 row-start-2 text-right font-display text-base font-extrabold whitespace-nowrap md:col-start-4 md:row-start-1 md:text-[17px]">
+                          {formatKs(order.totalAmount)}
+                          <span className="block font-sans text-[11px] font-extrabold text-muted-foreground">
+                            {t(
+                              itemCount === 1
+                                ? "orders.itemCountOne"
+                                : "orders.itemCountMany",
+                              { count: itemCount },
+                            )}
+                          </span>
+                        </span>
+                        <span className="col-start-2 row-start-1 justify-self-end md:col-start-5 md:row-start-1 md:justify-self-start">
+                          <StatusPill status={order.status} t={t} />
+                        </span>
+                        <ChevronDown
+                          aria-hidden
+                          className={cn(
+                            "col-start-2 row-start-3 size-5 justify-self-end text-muted-foreground transition-transform duration-300 md:col-start-6 md:row-start-1",
+                            open && "rotate-180",
+                          )}
+                        />
+                      </button>
+                      <AnimatePresence initial={false}>
+                        {open && (
+                          <motion.div
+                            key="detail"
+                            initial={{ height: 0, opacity: 0 }}
+                            animate={{ height: "auto", opacity: 1 }}
+                            exit={{ height: 0, opacity: 0 }}
+                            transition={{ duration: 0.35, ease: EASE }}
+                            className="overflow-hidden"
+                          >
+                            {orderDetail(order)}
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+                    </motion.article>
+                  );
+                })}
+              </AnimatePresence>
+            </div>
+          )}
+
+          {/* Pagination */}
+          {filtered.length > PAGE_SIZE && (
+            <div className="mt-4 flex items-center justify-between gap-3">
+              <p className="text-[13px] font-bold text-muted-foreground">
+                {t("orders.pageRange", {
+                  from: safePage * PAGE_SIZE + 1,
+                  to: Math.min(filtered.length, safePage * PAGE_SIZE + PAGE_SIZE),
+                  total: filtered.length,
+                })}
+              </p>
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  disabled={safePage === 0}
+                  onClick={() => setPage(safePage - 1)}
+                >
+                  {t("orders.prevPage")}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  disabled={safePage >= pageCount - 1}
+                  onClick={() => setPage(safePage + 1)}
+                >
+                  {t("orders.nextPage")}
+                </Button>
+              </div>
+            </div>
+          )}
+        </>
       )}
       {cancelDialog()}
     </div>

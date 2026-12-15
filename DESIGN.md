@@ -1052,3 +1052,38 @@ search pill looked broken. Same language as the Products redesign
   selectable from every status, no confirm step, stock follows
   via `src/lib/order-stock.ts`.
 - Admin stays English; shop-front and My Orders unchanged.
+
+## 29. My Orders cards (added 2026-12-15 — demo approved "My Orders demo အတိုင်း လုပ်ပေး")
+
+Customer My Orders was the last page in the old TanStack table
+style after Admin Products (§26) and Admin Orders (§28) moved to
+cards. Demo `proactivity/my-orders-demo/my-orders-demo.html`.
+
+- **Order = card row, no table:** id + date/time, items summary
+  truncated to one line, payment label, total Ks bold right with
+  item count, coloured status pill with dot, chevron. Mobile
+  stacks id/status, items/total, payment/chevron. ONE responsive
+  card instance per order — the DataTable dual-render (desktop
+  table + separate mobile cards) is gone (§26 stale-twin rule).
+- **Header:** "My orders" + order-count note. Filter bar: round
+  search pill (same haystack as before: id, payment, address,
+  status EN + မြန်မာ, item names) + status pills with counts
+  (All/Pending/Confirmed/Delivering/Delivered/Cancelled, active =
+  ink-filled, horizontal scroll on mobile) + compact sort select
+  (newest/oldest/total — replaces the sortable Date/Total
+  headers). Pagination stays (10/page, Previous/Next).
+- **Click expands the detail** (Framer Motion height, §27 curve):
+  status progress stepper Pending → Confirmed → Delivering →
+  Delivered (done = ink + check, current = brand orange + soft
+  ring, delivered = all done; cancelled shows a cancelled note
+  instead), items with per-item totals, subtotal / delivery /
+  discount (promo code) / total breakdown (delivery fee derived
+  from the snapshotted total — no fee column), delivery address,
+  payment method, promo tag, full order id.
+- **Actions in the detail:** Reorder (ink) and Cancel (red
+  outline, pending only) — same reorder stock caps, same
+  pending-only cancel + Burmese confirm dialog + API as before.
+- Customer-facing, so everything goes through i18n (EN/မြန်မာ);
+  new keys under `orders.*` (all, countNote, subtotal,
+  deliveryFee, discount, cancelledNote, sort/pagination labels).
+  Burmese copy awaiting Kaung's check like the rest of the toggle.
