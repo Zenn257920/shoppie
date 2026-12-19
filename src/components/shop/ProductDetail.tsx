@@ -173,6 +173,8 @@ export function ProductDetail({ product }: { product: ProductWithVariants }) {
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
+                    loading="lazy"
+                    decoding="async"
                     src={url}
                     alt=""
                     className="h-full w-full object-contain p-[10%]"

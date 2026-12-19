@@ -508,6 +508,8 @@ export default function CheckoutPage() {
                   {item.imageUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
+                      loading="lazy"
+                      decoding="async"
                       src={item.imageUrl}
                       alt={item.productName}
                       className="h-full w-full object-contain p-1"
@@ -656,6 +658,7 @@ export default function CheckoutPage() {
           <label htmlFor="checkout-name" className="mb-1 block text-sm font-medium">{t("checkout.name")}</label>
           <Input
             id="checkout-name"
+            autoComplete="name"
             value={name}
             onChange={(e) => {
               draftDirtyRef.current = true;
@@ -673,6 +676,8 @@ export default function CheckoutPage() {
           <label htmlFor="checkout-phone" className="mb-1 block text-sm font-medium">{t("checkout.phone")}</label>
           <Input
             id="checkout-phone"
+            type="tel"
+            autoComplete="tel"
             value={phone}
             onChange={(e) => {
               draftDirtyRef.current = true;
@@ -694,6 +699,7 @@ export default function CheckoutPage() {
           </label>
           <textarea
             id="checkout-address"
+            autoComplete="street-address"
             value={address}
             onChange={(e) => {
               draftDirtyRef.current = true;

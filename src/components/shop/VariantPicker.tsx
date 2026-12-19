@@ -1,10 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
 import { useDispatch } from "react-redux";
 import { Minus, Plus } from "lucide-react";
-import { useSession } from "@/lib/auth-client";
 import {
   formatKs,
   variantPrice,
@@ -12,7 +10,7 @@ import {
   type VariantRow,
 } from "@/lib/utils";
 import { addToCart } from "@/store/cartSlice";
-import { showErrorToast, showToast } from "@/store/uiSlice";
+import { showToast } from "@/store/uiSlice";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/lib/i18n";
 
@@ -44,13 +42,11 @@ export function VariantPicker({
   product: ProductWithVariants;
   onSelectionChange?: (variant: VariantRow | null) => void;
   /** Called after a successful Add to cart (e.g. the QUICK ADD modal
-   * closes itself). Not called for the guest → login redirect. */
+   * closes itself). Guests can add too — login is only for checkout. */
   onAdded?: () => void;
 }) {
   const { t } = useLanguage();
   const dispatch = useDispatch();
-  const router = useRouter();
-  const { data: session } = useSession();
   const sizes = useMemo(
     () => [...new Set(product.variants.map((v) => v.size))],
     [product],
@@ -92,15 +88,8 @@ export function VariantPicker({
   }
 
   function handleAdd() {
-    // Buying needs an account — a guest tapping Add to cart gets an
-    // error toast and is sent to /login, and comes back to this product
-    // page after signing in (the item is NOT auto-added — they tap
-    // Add to cart again). The cart itself is untouched.
-    if (!session?.user) {
-      dispatch(showErrorToast(t("toast.logInToShop")));
-      router.push(`/login?next=${encodeURIComponent(`/products/${product.id}`)}`);
-      return;
-    }
+    // Guest cart: anyone can add. The cart is localStorage-persisted,
+    // so it survives the login redirect at checkout (merge = same cart).
     if (!selected || selected.stock <= 0) return;
     dispatch(
       addToCart({
@@ -203,17 +192,19 @@ export function VariantPicker({
             type="button"
             variant="secondary"
             size="icon"
+            className="size-11"
             disabled={quantity <= 1}
             aria-label={t("picker.decreaseQty")}
             onClick={() => setQuantity((q) => Math.max(1, q - 1))}
           >
             <Minus />
           </Button>
-          <span className="w-6 text-center font-bold">{quantity}</span>
+          <span aria-live="polite" className="w-6 text-center font-bold">{quantity}</span>
           <Button
             type="button"
             variant="secondary"
             size="icon"
+            className="size-11"
             aria-label={t("picker.increaseQty")}
             onClick={() =>
               setQuantity((q) =>

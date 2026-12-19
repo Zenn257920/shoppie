@@ -12,7 +12,7 @@ import { useLanguage } from "@/lib/i18n";
 /**
  * Browsing is public: the storefront (/) and product detail
  * (/products/[id]) need no account — guests can see products, prices,
- * search and filters. Everything else (cart, checkout, orders, admin)
+ * search and filters, and the guest cart (/cart). Checkout, orders, admin
  * still needs a signed-in account: guests are sent to /login with a
  * `next` param so a successful sign-in returns them to the page they
  * were trying to reach. Account forms (/login, /register,
@@ -30,7 +30,8 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     pathname === "/register" ||
     pathname === "/forgot-password" ||
     pathname === "/reset-password";
-  const publicRoute = pathname === "/" || pathname.startsWith("/products/");
+  const publicRoute =
+    pathname === "/" || pathname === "/cart" || pathname.startsWith("/products/");
 
   useEffect(() => {
     if (

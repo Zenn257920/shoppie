@@ -98,6 +98,8 @@ export function ProductCard({
           {product.imageUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
+              loading="lazy"
+              decoding="async"
               src={product.imageUrl}
               alt={product.name}
               className="h-full w-full object-cover p-[10%] transition-transform duration-700 ease-out group-hover:scale-[1.04]"

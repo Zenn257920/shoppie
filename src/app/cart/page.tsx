@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useDispatch, useSelector } from "react-redux";
 import { Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
 import { formatKs } from "@/lib/utils";
+import { useSession } from "@/lib/auth-client";
 import { useLanguage } from "@/lib/i18n";
 import {
   OTHER_AREA_ID,
@@ -62,6 +63,8 @@ export default function CartPage() {
   const subtotal = useSelector(selectCartTotal);
   const zoneId = useSelector(selectDeliveryZone);
   const dispatch = useDispatch();
+  const { data: session } = useSession();
+  const checkoutHref = session?.user ? "/checkout" : "/login?next=/checkout";
 
   // The delivery fee comes from the picked zone (5,000 Ks per order,
   // never per item — see delivery-zones.ts). Nothing picked yet means
@@ -116,6 +119,8 @@ export default function CartPage() {
                   <img
                     src={item.imageUrl}
                     alt={item.productName}
+                    loading="lazy"
+                    decoding="async"
                     className="h-full w-full object-contain p-1"
                   />
                 ) : (
@@ -257,7 +262,7 @@ export default function CartPage() {
             </Button>
           ) : (
             <Button asChild className="mt-5 w-full" size="lg">
-              <Link href="/checkout">{t("cart.checkout")}</Link>
+              <Link href={checkoutHref}>{t("cart.checkout")}</Link>
             </Button>
           )}
           <Button
@@ -270,6 +275,18 @@ export default function CartPage() {
           </Button>
         </aside>
       </div>
+      {/* Mobile: total + checkout always in reach (safe-area aware). */}
+      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-ink/10 bg-cream/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur lg:hidden">
+        <div className="mx-auto flex max-w-5xl items-center gap-3">
+          <p className="min-w-0 flex-1 truncate font-display text-lg font-extrabold">{formatKs(total)}</p>
+          {isOtherArea ? (
+            <Button size="lg" disabled>{t("cart.checkout")}</Button>
+          ) : (
+            <Button asChild size="lg"><Link href={checkoutHref}>{t("cart.checkout")}</Link></Button>
+          )}
+        </div>
+      </div>
+      <div aria-hidden className="h-20 lg:hidden" />
     </div>
   );
 }

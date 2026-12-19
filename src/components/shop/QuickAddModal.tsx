@@ -79,6 +79,8 @@ export function QuickAddModal({
               {product.imageUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
+                  loading="lazy"
+                  decoding="async"
                   src={product.imageUrl}
                   alt=""
                   className="h-full w-full object-contain p-1"

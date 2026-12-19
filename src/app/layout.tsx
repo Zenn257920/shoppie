@@ -6,7 +6,7 @@ import { Providers } from "@/store/Providers";
 import { AuthGate } from "@/components/shop/AuthGate";
 import { LanguageProvider } from "@/lib/i18n";
 import { ServiceWorkerRegister } from "@/components/shop/ServiceWorkerRegister";
-import { ShopAgent } from "@/components/shop/ShopAgent";
+import { ShopAgentLazy } from "@/components/shop/ShopAgentLazy";
 import { SHOP_NAME, SHOP_URL } from "@/lib/constants";
 
 const baloo = Baloo_2({
@@ -92,7 +92,7 @@ export default function RootLayout({
         <LanguageProvider>
           <Providers>
             <AuthGate>{children}</AuthGate>
-            <ShopAgent />
+            <ShopAgentLazy />
           </Providers>
         </LanguageProvider>
         <Analytics />

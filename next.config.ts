@@ -49,6 +49,10 @@ const nextConfig: NextConfig = {
   // Removes the X-Powered-By: Next.js header (live audit 2026-12-06
   // showed it exposed).
   poweredByHeader: false,
+  images: {
+    formats: ["image/avif", "image/webp"],
+    remotePatterns: [{ protocol: "https", hostname: "*.public.blob.vercel-storage.com" }],
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
