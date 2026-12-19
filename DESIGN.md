@@ -1147,7 +1147,8 @@ production Neon before the code push): `user.is_staff`,
   /admin) + Telegram webhook, one brain (`src/lib/shop-agent.ts`):
   FAQ → live-DB product answers → own order status (signed-in
   website only) → Gemini (`GEMINI_API_KEY` in Vercel env,
-  `GEMINI_MODEL` override, default `gemini-3.6-flash` —
+  `GEMINI_MODEL` override, default `gemini-3.5-flash-lite`
+  with thinking LOW (bigger Flash models timed out at 20 s) —
   `gemini-2.0-flash` was shut down 2026-06-01 and silently broke
   this step) → short human fallback. Burmese product keywords
   (ဘောင်းဘီ, အင်္ကျီ, တီရှပ်, ပိုလို, ကလေး, အမျိုးသား/အမျိုးသမီး …)

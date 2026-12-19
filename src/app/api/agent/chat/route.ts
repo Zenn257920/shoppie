@@ -1,4 +1,8 @@
 import { NextResponse } from "next/server";
+
+// Gemini answers can take a while; don't let the platform kill
+// the function before our own 25 s abort in shop-agent.ts.
+export const maxDuration = 30;
 import { getCurrentUser } from "@/lib/auth";
 import { answerCustomer } from "@/lib/shop-agent";
 

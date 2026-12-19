@@ -21,7 +21,9 @@ import { formatKs } from "./utils";
  *    verification there yet).
  * 4. Gemini, only when GEMINI_API_KEY is set in Vercel env (Kaung
  *    sets it himself; never in chat/git). Model from GEMINI_MODEL,
- *    default gemini-3.6-flash — gemini-2.0-flash was shut down by
+ *    default gemini-3.5-flash-lite (fast/cheap for chat; the
+ *    bigger Flash models think at medium level by default and
+ *    timed out at 20 s live) — gemini-2.0-flash was shut down by
  *    Google on 2026-06-01, which silently broke this step (every
  *    unknown question fell through to the human fallback). The
  *    prompt pins it to the shop facts + live product list.
@@ -323,7 +325,7 @@ async function geminiAnswer(
 ): Promise<string | null> {
   const key = process.env.GEMINI_API_KEY;
   if (!key) return null;
-  const model = process.env.GEMINI_MODEL?.trim() || "gemini-3.6-flash";
+  const model = process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
   const allProducts = await db.select().from(products).limit(30);
   const catalogue = allProducts
     .map((p) => `${p.name} (${p.category}) ${p.basePrice} Ks`)
@@ -348,9 +350,14 @@ async function geminiAnswer(
         },
         body: JSON.stringify({
           contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { maxOutputTokens: 1024, temperature: 0.3 },
+          // No temperature: deprecated/ignored on current Flash
+          // models. Thinking LOW keeps chat replies fast.
+          generationConfig: {
+            maxOutputTokens: 512,
+            thinkingConfig: { thinkingLevel: "LOW" },
+          },
         }),
-        signal: AbortSignal.timeout(20_000),
+        signal: AbortSignal.timeout(25_000),
       },
     );
     if (!res.ok) {
