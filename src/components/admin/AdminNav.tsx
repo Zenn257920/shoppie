@@ -6,6 +6,7 @@ import {
   ArrowLeft,
   LayoutDashboard,
   Package,
+  ShieldCheck,
   ShoppingBag,
   Star,
   TicketPercent,
@@ -13,11 +14,12 @@ import {
 import { cn } from "@/lib/utils";
 
 const NAV_ITEMS = [
-  { href: "/admin", label: "Dashboard", icon: LayoutDashboard, exact: true },
-  { href: "/admin/products", label: "Products", icon: Package, exact: false },
-  { href: "/admin/orders", label: "Orders", icon: ShoppingBag, exact: false },
-  { href: "/admin/promo-codes", label: "Promo codes", icon: TicketPercent, exact: false },
-  { href: "/admin/reviews", label: "Reviews", icon: Star, exact: false },
+  { href: "/admin", label: "Dashboard", icon: LayoutDashboard, exact: true, adminOnly: true },
+  { href: "/admin/products", label: "Products", icon: Package, exact: false, adminOnly: true },
+  { href: "/admin/orders", label: "Orders", icon: ShoppingBag, exact: false, adminOnly: false },
+  { href: "/admin/promo-codes", label: "Promo codes", icon: TicketPercent, exact: false, adminOnly: true },
+  { href: "/admin/reviews", label: "Reviews", icon: Star, exact: false, adminOnly: true },
+  { href: "/admin/staff", label: "Staff", icon: ShieldCheck, exact: false, adminOnly: true },
 ];
 
 /**
@@ -25,8 +27,16 @@ const NAV_ITEMS = [
  * cream text — never a faint grey. `orientation` picks the sidebar
  * (desktop, vertical) or the top bar (mobile, horizontal).
  */
-export function AdminNav({ orientation = "horizontal" }: { orientation?: "vertical" | "horizontal" }) {
+export function AdminNav({
+  orientation = "horizontal",
+  isAdmin = true,
+}: {
+  orientation?: "vertical" | "horizontal";
+  /** Staff (2026-12-19) see Orders only — the APIs enforce it too. */
+  isAdmin?: boolean;
+}) {
   const pathname = usePathname();
+  const items = NAV_ITEMS.filter((item) => isAdmin || !item.adminOnly);
 
   const isActive = (href: string, exact: boolean) =>
     exact ? pathname === href : pathname.startsWith(href);
@@ -39,7 +49,7 @@ export function AdminNav({ orientation = "horizontal" }: { orientation?: "vertic
       )}
       aria-label="Admin"
     >
-      {NAV_ITEMS.map((item) => {
+      {items.map((item) => {
         const active = isActive(item.href, item.exact);
         const Icon = item.icon;
         return (

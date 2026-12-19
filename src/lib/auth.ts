@@ -47,6 +47,9 @@ export const auth = betterAuth({
       // session/user object (output), so Header's admin link keeps
       // working; it just can't be sent in.
       is_admin: { type: "boolean", required: false, input: false },
+      // Staff (2026-12-19): same rule — never client-settable, granted
+      // only by an admin in Admin → Staff (or a direct DB change).
+      is_staff: { type: "boolean", required: false, input: false },
     },
   },
   session: {

@@ -26,6 +26,7 @@ import {
   type ProductVariantInput,
 } from "@/lib/product-schema";
 import { resizeImageForUpload } from "@/lib/image-resize";
+import { removeImageBackground } from "@/lib/background-removal";
 
 /**
  * Shared product form fields for the admin add + edit forms. One editor
@@ -172,6 +173,7 @@ export function ProductFormFields({
   const variantFileInputRef = useRef<HTMLInputElement>(null);
   const variantUploadTargetRef = useRef<number | null>(null);
   const galleryFileInputRef = useRef<HTMLInputElement>(null);
+  const bgFileInputRef = useRef<HTMLInputElement>(null);
 
   // The current category stays selectable even when it is not one of
   // the four standard ones (see CATEGORY_OPTIONS above).
@@ -212,6 +214,10 @@ export function ProductFormFields({
   );
   /** True while gallery files are uploading — submit stays disabled. */
   const [uploadingGallery, setUploadingGallery] = useState(false);
+  /** Background-removal progress percent (null = not running). The
+   * model downloads on first use, so this can sit at low percents
+   * for a while on a slow connection — the button says so. */
+  const [removingBg, setRemovingBg] = useState<number | null>(null);
   const [variants, setVariants] = useState<VariantRow[]>(() =>
     initialRows(initial),
   );
@@ -401,6 +407,32 @@ export function ProductFormFields({
       dispatch(showErrorToast(message));
     } finally {
       setUploading(false);
+    }
+  }
+
+  /**
+   * "Remove background" (2026-12-19): pick a photo, the background
+   * is removed free in this browser (@imgly/background-removal,
+   * lazy-loaded on click — src/lib/background-removal.ts), and the
+   * transparent PNG then goes through the exact same resize +
+   * upload + auto-save flow as a normal photo pick. On failure
+   * nothing is uploaded and the previous photo stays.
+   */
+  async function handleRemoveBgSelect(file: File | undefined) {
+    if (!file) return;
+    setError(null);
+    setPhotoError(null);
+    setRemovingBg(0);
+    try {
+      const processed = await removeImageBackground(file, setRemovingBg);
+      setRemovingBg(null);
+      await handleImageSelect(processed);
+    } catch {
+      setRemovingBg(null);
+      const message =
+        "Background removal failed on this device/browser. The previous photo is still shown — try again, or upload the photo normally.";
+      setPhotoError(message);
+      dispatch(showErrorToast(message));
     }
   }
 
@@ -805,13 +837,35 @@ export function ProductFormFields({
                   size="sm"
                   className="rounded-lg"
                   onClick={() => fileInputRef.current?.click()}
-                  disabled={uploading}
+                  disabled={uploading || removingBg !== null}
                 >
                   {uploading
                     ? "Uploading…"
                     : imageUrl
                       ? "Change photo"
                       : "Upload photo"}
+                </Button>
+                <input
+                  ref={bgFileInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="hidden"
+                  onChange={(e) => {
+                    handleRemoveBgSelect(e.target.files?.[0]);
+                    e.target.value = "";
+                  }}
+                />
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  className="rounded-lg"
+                  onClick={() => bgFileInputRef.current?.click()}
+                  disabled={uploading || removingBg !== null}
+                >
+                  {removingBg !== null
+                    ? `Removing background… ${removingBg}%`
+                    : "Remove background"}
                 </Button>
                 {imageUrl && (
                   <Button
@@ -838,6 +892,9 @@ export function ProductFormFields({
               <p className="mt-1.5 text-xs text-muted-foreground">
                 JPG / PNG / WebP — large photos are resized automatically
                 before upload, so phone photos are fine as they are.
+                &ldquo;Remove background&rdquo; cuts the product out onto transparency
+                free in this browser (first use downloads the model, so it
+                can take a while — keep this page open).
                 {onMainPhotoChange
                   ? " A new photo saves immediately — no need to press Save changes."
                   : ""}
@@ -1163,6 +1220,7 @@ export function ProductFormFields({
             disabled={
               submitting ||
               uploading ||
+              removingBg !== null ||
               uploadingVariant !== null ||
               uploadingGallery
             }

@@ -1,6 +1,7 @@
 import {
   boolean,
   check,
+  index,
   integer,
   pgTable,
   text,
@@ -33,6 +34,11 @@ export const user = pgTable("user", {
   // up by that name. With `isAdmin` here every authed route 500s
   // ("Missing columns: user.is_admin") — found in Smart Ride 2026-11-23.
   is_admin: boolean("is_admin").notNull().default(false),
+  // Staff flag (2026-12-19): staff may verify payment proofs and
+  // update order/delivery status only — never products, prices,
+  // promos, users or reviews. Enforced server-side in
+  // src/lib/require-admin.ts. Same snake_case rule as is_admin.
+  is_staff: boolean("is_staff").notNull().default(false),
 });
 
 export const session = pgTable("session", {
@@ -163,11 +169,21 @@ export const proofs = pgTable(
     // Blob pathname (private store) or relative path in the local
     // private dir — never a public URL, never a client filename.
     storageKey: text("storage_key").notNull(),
+    // SHA-256 hex of the uploaded image bytes (2026-12-19), computed
+    // server-side at upload for duplicate-slip detection: the exact
+    // same screenshot attached to another account's order is
+    // rejected; the same account reusing it flags the order for
+    // admin/staff (orders.proof_duplicate_warning). Null for proofs
+    // uploaded before this column existed — those are not checked.
+    fileHash: text("file_hash"),
     contentType: text("content_type").notNull(),
     sizeBytes: integer("size_bytes").notNull(),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
-  (table) => [unique("proofs_order_id_unique").on(table.orderId)],
+  (table) => [
+    unique("proofs_order_id_unique").on(table.orderId),
+    index("proofs_file_hash_idx").on(table.fileHash),
+  ],
 );
 
 export const orders = pgTable("orders", {
@@ -200,6 +216,15 @@ export const orders = pgTable("orders", {
   // enforced by the DB (proofs.order_id, UNIQUE). The app always
   // verifies the proof row exists before using this id.
   paymentProofId: uuid("payment_proof_id"),
+  // True when this order's payment proof is byte-identical to a
+  // proof the SAME account already used on an earlier order
+  // (2026-12-19 duplicate-slip check). The order is still placed —
+  // admin/staff see a warning in Admin → Orders and verify by eye.
+  // A proof identical to ANOTHER account's order is rejected at
+  // upload/checkout instead, so it never reaches an order.
+  proofDuplicateWarning: boolean("proof_duplicate_warning")
+    .notNull()
+    .default(false),
   // Total in Ks, snapshotted at checkout (price + delivery fee).
   totalAmount: integer("total_amount").notNull(),
   // Promo code applied at checkout (batch 2, 2026-12-14), snapshotted

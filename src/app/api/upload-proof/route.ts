@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { createHash } from "node:crypto";
 import { MAX_PROOF_FILE_MB, PROOF_ACCEPTED_TYPES } from "@/lib/constants";
 import { getCurrentUser } from "@/lib/auth";
 import { db } from "@/db";
@@ -8,6 +9,7 @@ import {
   ProofStorageUnavailableError,
   saveProof,
 } from "@/lib/proof-storage";
+import { checkDuplicateProof, DUPLICATE_PROOF_ERROR } from "@/lib/proofs";
 
 /**
  * POST /api/upload-proof — save a payment proof screenshot, privately.
@@ -21,6 +23,11 @@ import {
  * - Storage is PRIVATE only (src/lib/proof-storage.ts). When no
  *   private backend is configured the upload is rejected with 503 —
  *   there is NO public/uploads fallback for proofs.
+ * - Duplicate slip (2026-12-19): the SHA-256 of the bytes is stored
+ *   (proofs.file_hash). A screenshot already attached to ANOTHER
+ *   account's order is rejected here (409, EN/မြန်မာ) before anything
+ *   is stored; the same account reusing its own screenshot is
+ *   allowed and flagged on the order at checkout instead.
  * - Returns { proofId } — never a public URL. The buyer passes the
  *   proofId to /api/checkout, which verifies ownership + single use.
  * - Nothing about the file (name, bytes, path) is ever logged.
@@ -74,6 +81,20 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  // Hash the exact bytes server-side — the client never sends a
+  // hash, so it cannot lie about which image this is.
+  const fileHash = createHash("sha256").update(buffer).digest("hex");
+  const duplicate = await checkDuplicateProof({
+    fileHash,
+    userId: sessionUser.id,
+  });
+  if (duplicate.otherUser) {
+    return NextResponse.json(
+      { error: DUPLICATE_PROOF_ERROR, duplicateProof: true },
+      { status: 409 },
+    );
+  }
+
   let saved: { storageKey: string };
   try {
     saved = await saveProof({ buffer, contentType: detected });
@@ -95,6 +116,7 @@ export async function POST(req: NextRequest) {
     .values({
       userId: sessionUser.id,
       storageKey: saved.storageKey,
+      fileHash,
       contentType: detected,
       sizeBytes: buffer.length,
     })

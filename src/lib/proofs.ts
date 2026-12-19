@@ -1,4 +1,4 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, ne } from "drizzle-orm";
 import { db } from "@/db";
 import { proofs } from "@/db/schema";
 
@@ -56,4 +56,57 @@ export async function releaseProofClaim({
     .update(proofs)
     .set({ orderId: null })
     .where(and(eq(proofs.id, proofId), eq(proofs.orderId, orderId)));
+}
+
+/**
+ * Duplicate-slip check (2026-12-19). Every proof upload stores the
+ * SHA-256 of the image bytes (proofs.file_hash, computed server-side
+ * in /api/upload-proof). When a proof with the same hash is already
+ * attached to an order:
+ * - a DIFFERENT account's order → the new upload/checkout is
+ *   rejected (one person's payment screenshot can never pay for
+ *   another person's order);
+ * - the SAME account's earlier order → allowed, but the new order
+ *   is flagged orders.proof_duplicate_warning so admin/staff see a
+ *   warning and verify by eye (a genuine re-order can look like
+ *   this; so can reuse — a human decides).
+ * Exact bytes only: re-screenshotting or cropping changes the hash
+ * and is not caught — this stops the lazy exact-file reuse, it is
+ * not proof of payment by itself. Proofs uploaded before file_hash
+ * existed (hash NULL) are never matched.
+ */
+export const DUPLICATE_PROOF_ERROR =
+  "This payment screenshot was already used for another order. Please upload a new screenshot. / ဒီငွေလွှဲပြေစာ ပုံကို အခြားအော်ဒါမှာ သုံးပြီးသားဖြစ်ပါတယ်။ ပြေစာအသစ် တင်ပေးပါ။";
+
+export interface DuplicateProofCheck {
+  /** Same hash already on another account's order → reject. */
+  otherUser: boolean;
+  /** Same hash already on this account's earlier order → warn. */
+  sameUser: boolean;
+}
+
+export async function checkDuplicateProof({
+  fileHash,
+  userId,
+  excludeProofId,
+}: {
+  fileHash: string | null;
+  userId: string;
+  excludeProofId?: string;
+}): Promise<DuplicateProofCheck> {
+  if (!fileHash) return { otherUser: false, sameUser: false };
+  const rows = await db
+    .select({ userId: proofs.userId })
+    .from(proofs)
+    .where(
+      and(
+        eq(proofs.fileHash, fileHash),
+        isNotNull(proofs.orderId),
+        excludeProofId ? ne(proofs.id, excludeProofId) : undefined,
+      ),
+    );
+  return {
+    otherUser: rows.some((row) => row.userId !== userId),
+    sameUser: rows.some((row) => row.userId === userId),
+  };
 }

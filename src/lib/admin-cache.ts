@@ -6,7 +6,8 @@ import { getProductsWithVariants } from "@/lib/products";
 
 const THREE_MINUTES = 180;
 
-// Call these only after requireAdmin() has checked the request.
+// Call these only after requireAdmin()/requireAdminOrStaff() has
+// checked the request (orders: admin or staff; the rest: admin).
 export const getAdminDashboardData = unstable_cache(async () => {
   const [productRows, orderRows, pendingRows, revenueRows, recentOrders] = await Promise.all([
     db.select({ value: count() }).from(products),

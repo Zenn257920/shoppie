@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { requireAdmin } from "@/lib/require-admin";
 import { Banknote, Clock, Package, ReceiptText, ShoppingBag } from "lucide-react";
 import { and, count, eq, inArray, isNotNull, or } from "drizzle-orm";
 import { db } from "@/db";
@@ -24,7 +26,7 @@ export const dynamic = "force-dynamic";
  *
  * Queried directly here (not via the 3-minute admin-dashboard cache)
  * so the count is fresh — proofs are promised a check within 1 hour.
- * The admin layout already ran requireAdmin() before this page.
+ * Staff are redirected to Orders above; APIs check roles too.
  */
 async function getProofPendingCount(): Promise<number> {
   const rows = await db
@@ -45,6 +47,9 @@ async function getProofPendingCount(): Promise<number> {
 
 /** Admin dashboard: stats + the latest orders at a glance. */
 export default async function AdminDashboard() {
+  // Staff may only use Orders (2026-12-19) — send them there. The
+  // layout already ensured admin-or-staff, so non-admin = staff.
+  if (!(await requireAdmin())) redirect("/admin/orders");
   // Sales data is fetched fresh on every load (see src/lib/sales.ts) —
   // no dashboard cache, so the chart always shows current numbers.
   const [{ productCount, orderCount, pendingCount, revenue, recentOrders }, proofPendingCount, salesData] =

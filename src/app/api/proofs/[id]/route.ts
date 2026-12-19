@@ -3,13 +3,14 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { proofs } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth";
-import { requireAdmin } from "@/lib/require-admin";
+import { requireAdminOrStaff } from "@/lib/require-admin";
 import { readProof } from "@/lib/proof-storage";
 
 /**
  * GET /api/proofs/[id] — stream one payment proof's image bytes.
  *
- * Only the proof's owner or an authorized admin may see it. Anything
+ * Only the proof's owner, an admin, or staff (proof verification is
+ * the staff job, 2026-12-19) may see it. Anything
  * else — no session, another customer, a missing proof, a missing
  * file — is the same 404, so proof ids cannot be probed for
  * existence. The response is never shared-cached
@@ -41,7 +42,7 @@ export async function GET(
 
   const isOwner = proof.userId === sessionUser.id;
   if (!isOwner) {
-    const admin = await requireAdmin().catch(() => null);
+    const admin = await requireAdminOrStaff().catch(() => null);
     if (!admin) {
       return NextResponse.json({ error: "Proof not found" }, { status: 404 });
     }

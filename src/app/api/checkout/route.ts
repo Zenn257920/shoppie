@@ -9,8 +9,14 @@ import { getDeliveryZone } from "@/lib/delivery-zones";
 import { variantPrice } from "@/lib/utils";
 import { checkoutSchema } from "@/lib/checkout-schema";
 import { getCurrentUser } from "@/lib/auth";
-import { claimProofForOrder, releaseProofClaim } from "@/lib/proofs";
+import {
+  checkDuplicateProof,
+  claimProofForOrder,
+  DUPLICATE_PROOF_ERROR,
+  releaseProofClaim,
+} from "@/lib/proofs";
 import { notifyOrderPlaced } from "@/lib/order-emails";
+import { notifyOrderPlacedTelegram } from "@/lib/telegram";
 import {
   PROMO_ERRORS,
   claimPromoUsage,
@@ -227,6 +233,9 @@ export async function POST(req: NextRequest) {
   const total = itemsSubtotal - discountAmount + zone.feeKyats;
 
   const orderId = randomUUID();
+  // Set in the proof check below when this account's screenshot was
+  // already used on its own earlier order (admin/staff warning).
+  let proofDuplicateWarning = false;
 
   // KBZPay / WavePay: the proof must exist, belong to this account,
   // and not be attached to another order already. This check runs
@@ -250,6 +259,24 @@ export async function POST(req: NextRequest) {
         { status: 409 },
       );
     }
+    // Duplicate-slip re-check (2026-12-19): upload already rejects a
+    // screenshot used on another account's order, but two accounts
+    // could upload the same file before either checks out — so the
+    // hash is checked again here, against proofs attached to orders.
+    // Another account's slip → reject; this account's own earlier
+    // slip → place the order flagged for admin/staff to verify.
+    const duplicate = await checkDuplicateProof({
+      fileHash: proof.fileHash,
+      userId: sessionUser.id,
+      excludeProofId: proof.id,
+    });
+    if (duplicate.otherUser) {
+      return NextResponse.json(
+        { error: DUPLICATE_PROOF_ERROR, duplicateProof: true },
+        { status: 409 },
+      );
+    }
+    proofDuplicateWarning = duplicate.sameUser;
   }
 
   // Claim the proof BEFORE the order batch: the claim only matches
@@ -315,6 +342,7 @@ export async function POST(req: NextRequest) {
         status: "pending",
         paymentMethod,
         paymentProofId: proofId,
+        proofDuplicateWarning,
         // Snapshot of the applied code + the Ks taken off the items
         // subtotal (null / 0 when no code was used).
         promoCode: promoRow ? promoCode : null,
@@ -346,6 +374,24 @@ export async function POST(req: NextRequest) {
     // checkout, and notifyOrderPlaced swallows its own failures, so
     // a mail problem can never fail an order that already succeeded.
     after(async () => {
+      // Telegram alert (2026-12-19): no-op unless
+      // TELEGRAM_BOT_TOKEN + TELEGRAM_ADMIN_CHAT_ID are set, and it
+      // swallows its own failures — same guarantee as the emails.
+      await notifyOrderPlacedTelegram({
+        orderId,
+        customerName,
+        customerPhone,
+        customerEmail: sessionUser.email,
+        deliveryAddress,
+        deliveryZoneName: `${zone.name} (${zone.nameEn})`,
+        deliveryEta: zone.eta,
+        deliveryFeeKyats: zone.feeKyats,
+        paymentMethod,
+        promoCode: promoRow ? promoCode : null,
+        discountAmount,
+        totalAmount: total,
+        lines,
+      });
       await notifyOrderPlaced({
         orderId,
         customerName,

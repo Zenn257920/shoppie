@@ -41,6 +41,8 @@ export function Header() {
   const { data: session } = useSession();
   const isAdmin = (session?.user as { is_admin?: boolean } | undefined)
     ?.is_admin;
+  const isStaff = (session?.user as { is_staff?: boolean } | undefined)
+    ?.is_staff;
 
   const links = [
     { href: "/", label: t("nav.shop"), shortLabel: t("nav.shop"), hideOnMobile: true, hideBelow360: false, active: pathname === "/" },
@@ -52,7 +54,9 @@ export function Header() {
       : []),
     ...(isAdmin
       ? [{ href: "/admin", label: t("nav.admin"), shortLabel: t("nav.admin"), hideOnMobile: false, hideBelow360: true, active: pathname.startsWith("/admin") }]
-      : []),
+      : isStaff
+        ? [{ href: "/admin/orders", label: t("nav.staff"), shortLabel: t("nav.staff"), hideOnMobile: false, hideBelow360: true, active: pathname.startsWith("/admin") }]
+        : []),
   ];
 
   return (

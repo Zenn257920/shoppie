@@ -1087,3 +1087,45 @@ cards. Demo `proactivity/my-orders-demo/my-orders-demo.html`.
   new keys under `orders.*` (all, countNote, subtotal,
   deliveryFee, discount, cancelledNote, sort/pagination labels).
   Burmese copy awaiting Kaung's check like the rest of the toggle.
+
+## 30. Staff role, duplicate slips, Telegram alert, background removal (added 2026-12-19)
+
+Migration `drizzle/0008_staff_proof_hash.sql` (additive, applied to
+production Neon before the code push): `user.is_staff`,
+`proofs.file_hash` + index, `orders.proof_duplicate_warning`.
+
+- **Staff role:** `is_staff` flag (never client-settable, same
+  `input: false` rule as `is_admin`). Staff can verify payment
+  proofs and update order/delivery status only — Admin → Orders +
+  proof view. Everything else (products/prices, upload-image,
+  promo codes, reviews, user management) is admin-only, enforced
+  server-side on every admin API (`requireAdmin` vs
+  `requireAdminOrStaff`, src/lib/require-admin.ts). Staff nav shows
+  Orders only; other admin pages redirect staff to Orders. Admin
+  grants/revokes in Admin → Staff (by account email or list toggle;
+  the person registers a normal account first). Revoking applies on
+  their next request (DB row re-read per check).
+- **Duplicate payment slips:** SHA-256 of the proof bytes computed
+  server-side at upload, stored in `proofs.file_hash`. A screenshot
+  already attached to ANOTHER account's order is rejected at upload
+  and re-checked at checkout (409, EN/မြန်မာ message). The SAME
+  account reusing its own screenshot places the order with
+  `proof_duplicate_warning`, shown as a yellow warning in Admin →
+  Orders detail. Exact bytes only — a re-screenshot/crop is not
+  caught. Pre-0008 proofs (hash NULL) are never matched.
+- **Telegram new-order alert:** `src/lib/telegram.ts`, sent in
+  checkout's `after()` next to the order emails. No-op unless
+  `TELEGRAM_BOT_TOKEN` + `TELEGRAM_ADMIN_CHAT_ID` are set in Vercel
+  env; failures are logged and swallowed — checkout never waits on
+  or fails because of Telegram.
+- **Free background removal:** Admin product form Photo section,
+  "Remove background" button — pick a photo and
+  `@imgly/background-removal` cuts it out onto transparency in the
+  admin's own browser (no server/API key/cost; model downloads
+  from IMG.LY CDN on first use, then cached). Lazy dynamic import
+  on click only, progress % on the button, failure keeps the
+  previous photo with a clear error. The transparent PNG then goes
+  through the existing resize (WebP-with-alpha within 5 MB) +
+  upload + auto-save flow. Main photo only; variant/gallery photos
+  upload as before. Note: CSP is still Report-Only (§21) — before
+  enforcing it, allow the IMG.LY resource CDN in `connect-src`.

@@ -2,10 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
 import { changeOrderStatus, StockShortageError } from "@/lib/order-stock";
 import { ORDER_STATUSES, type OrderStatus } from "@/lib/constants";
-import { requireAdmin } from "@/lib/require-admin";
+import { requireAdminOrStaff } from "@/lib/require-admin";
 
 /**
- * PATCH /api/admin/orders/[id] — change an order's status (admin only).
+ * PATCH /api/admin/orders/[id] — change an order's status (admin or
+ * staff; staff may do this and verify proofs, nothing else).
  * Stock follows the status (see src/lib/order-stock.ts): cancelling a
  * pending / confirmed / delivering order gives the ordered quantities
  * back to their variants; moving a cancelled order back re-takes them.
@@ -16,9 +17,9 @@ export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const admin = await requireAdmin();
+  const admin = await requireAdminOrStaff();
   if (!admin) {
-    return NextResponse.json({ error: "Admin only" }, { status: 403 });
+    return NextResponse.json({ error: "Admin or staff only" }, { status: 403 });
   }
   const { id } = await params;
   let body: { status?: string };

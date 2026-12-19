@@ -1,4 +1,6 @@
+import { redirect } from "next/navigation";
 import { desc } from "drizzle-orm";
+import { requireAdmin } from "@/lib/require-admin";
 import { db } from "@/db";
 import { promoCodes } from "@/db/schema";
 import { PromoCodesAdmin } from "@/components/admin/PromoCodesAdmin";
@@ -8,11 +10,14 @@ export const dynamic = "force-dynamic";
 /**
  * Admin promo codes (batch 2): create form on top, then the list with
  * activate/deactivate and delete (never-used codes only). The admin
- * layout already gates this section to is_admin users; the API routes
- * check again server-side. Rows are serialised (dates → ISO strings)
+ * layout lets staff in for Orders only, so this page redirects
+ * staff there; the API routes check again server-side. Rows are serialised (dates → ISO strings)
  * for the client component, which refreshes this page after changes.
  */
 export default async function AdminPromoCodesPage() {
+  // Staff may only use Orders (2026-12-19) — send them there. The
+  // layout already ensured admin-or-staff, so non-admin = staff.
+  if (!(await requireAdmin())) redirect("/admin/orders");
   const rows = await db
     .select()
     .from(promoCodes)
