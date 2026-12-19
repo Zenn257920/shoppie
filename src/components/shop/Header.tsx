@@ -123,7 +123,7 @@ export function Header() {
               aria-pressed={lang === option.value}
               onClick={() => setLang(option.value)}
               className={cn(
-                "rounded-full px-1.5 py-1.5 sm:px-2.5",
+                "flex min-h-11 min-w-11 items-center justify-center rounded-full px-2 sm:px-3",
                 lang === option.value
                   ? "bg-ink text-cream"
                   : "text-ink hover:text-brand",

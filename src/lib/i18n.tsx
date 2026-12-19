@@ -114,9 +114,9 @@ const en = {
   "home.editTitleA": "The ",
   "home.editTitleAccent": "everyday edit.",
   "home.viewAll": "View all",
-  "home.searchPlaceholder": "Search products…",
+  "home.searchPlaceholder": "Search — pants, ဘောင်းဘီ, polo…",
   "home.categoryFilterAria": "Category filter",
-  "home.allCategories": "All categories",
+  "home.allCategories": "All",
   "home.savedChip": "Saved ({count})",
   "home.noSaved":
     "No saved items yet — tap the heart on a product to keep it here.",
@@ -473,9 +473,9 @@ const my: Record<TranslationKey, string> = {
   "home.editTitleA": "နေ့တိုင်းဝတ် ",
   "home.editTitleAccent": "အကောင်းဆုံးရွေးချယ်မှု။",
   "home.viewAll": "အားလုံးကြည့်ရန်",
-  "home.searchPlaceholder": "ပစ္စည်း ရှာရန်…",
+  "home.searchPlaceholder": "ရှာရန် — pants, ဘောင်းဘီ, polo…",
   "home.categoryFilterAria": "အမျိုးအစား ရွေးချယ်မှု",
-  "home.allCategories": "အမျိုးအစားအားလုံး",
+  "home.allCategories": "အားလုံး",
   "home.savedChip": "သိမ်းထားသည် ({count})",
   "home.noSaved":
     "သိမ်းထားတဲ့ ပစ္စည်း မရှိသေးပါ — ပစ္စည်းပေါ်က နှလုံးပုံကို နှိပ်ပြီး ဒီမှာ သိမ်းထားနိုင်ပါတယ်။",

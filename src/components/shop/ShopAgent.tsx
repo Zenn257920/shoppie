@@ -144,7 +144,7 @@ export function ShopAgent() {
         type="button"
         aria-label={copy.open}
         onClick={() => setOpen((v) => !v)}
-        className="flex h-14 w-14 items-center justify-center rounded-full bg-[#f35c29] text-white shadow-xl transition-transform active:scale-95"
+        className="flex h-[46px] w-[46px] items-center justify-center rounded-full bg-[#f35c29] text-white shadow-xl transition-transform active:scale-95"
       >
         <svg
           width="26"

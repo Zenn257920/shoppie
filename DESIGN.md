@@ -1167,3 +1167,18 @@ production Neon before the code push): `user.is_staff`,
 - **Copy rule (Kaung, 2026-12-19):** no long AI-sounding helper
   paragraphs in new features — essential short labels only.
   Errors stay clear but brief.
+
+## 32. Home UX simplification (added 2026-12-19, demo approved)
+
+Kaung approved `shoppie-ux-demo`: short hero (headline + CTA),
+products right below. Removed from home: arc gallery, stats
+band, category tiles, campaign split. One category system —
+chips All / Men / Women / Unisex / Kids (+ Saved when present);
+legacy garment-type categories ("T-shirt") display/filter as
+Unisex (`normalizeCategory`, UI only, data unchanged). Search
+shares the agent's EN/မြန်မာ synonym groups
+(`src/lib/product-search.ts` — "pants" finds ဘောင်းဘီတို).
+Cards equal-height: square image, 2-line name reserve, price
+nowrap, QUICK ADD aligned at the bottom. Chat button 46px;
+language toggle tap target ≥44px. Delivery/payment/refund
+info stays as one compact row under the grid.

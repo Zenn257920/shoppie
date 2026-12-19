@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { orders, products, variants } from "@/db/schema";
 import { SHOP_NAME, SHOP_URL } from "./constants";
 import { formatKs } from "./utils";
+import { PRODUCT_KEYWORD_GROUPS } from "./product-search";
 
 /**
  * Shoppie AI sales agent brain (2026-12-19), shared by the website
@@ -125,69 +126,6 @@ export function faqAnswer(text: string, lang: AgentLang): string | null {
   return null;
 }
 
-/**
- * Burmese/English product keyword groups. `query` terms are what a
- * customer types; `product` terms are matched against the live
- * product's name + category + description. Category groups
- * (men/women/kids/unisex) match the category field exactly-ish.
- * Note: bare "မ" is NOT a women keyword — it appears inside many
- * Burmese words; "မိန်းမ / အမျိုးသမီး / မိန်းကလေး" are the safe forms,
- * plus "ကျား/မ" written as a pair.
- */
-const KEYWORD_GROUPS: {
-  query: string[];
-  product: string[];
-  category?: string[];
-}[] = [
-  {
-    query: ["ဘောင်းဘီ", "pants", "trousers", "shorts", "ဂျင်း", "jeans"],
-    product: ["ဘောင်းဘီ", "pants", "trousers", "shorts", "jean", "ဂျင်း"],
-  },
-  {
-    query: ["တီရှပ်", "t-shirt", "t shirt", "tee"],
-    product: ["တီရှပ်", "t-shirt", "t shirt", "tee"],
-  },
-  {
-    query: ["ပိုလို", "polo"],
-    product: ["ပိုလို", "polo"],
-  },
-  {
-    query: ["အင်္ကျီ", "ရှပ်", "shirt"],
-    product: ["အင်္ကျီ", "ရှပ်", "shirt"],
-  },
-  {
-    query: ["ဂါဝန်", "dress"],
-    product: ["ဂါဝန်", "dress"],
-  },
-  {
-    query: ["စကပ်", "skirt"],
-    product: ["စကပ်", "skirt"],
-  },
-  {
-    query: ["အနွေးထည်", "ဂျာကင်", "ကုတ်", "jacket", "hoodie", "sweater"],
-    product: ["အနွေးထည်", "ဂျာကင်", "jacket", "hoodie", "sweater", "coat"],
-  },
-  {
-    query: ["ကလေး", "kids", "kid", "children", "child"],
-    product: ["ကလေး", "kids", "kid", "children"],
-    category: ["kids", "kid", "children", "ကလေး"],
-  },
-  {
-    query: ["အမျိုးသား", "ယောက်ျား", "ကျား", "men", "man", "male"],
-    product: ["အမျိုးသား", "ယောက်ျား"],
-    category: ["men", "man", "male", "အမျိုးသား"],
-  },
-  {
-    query: ["အမျိုးသမီး", "မိန်းမ", "မိန်းကလေး", "ကျား/မ", "women", "woman", "female", "ladies"],
-    product: ["အမျိုးသမီး", "မိန်းမ", "ဂါဝန်", "dress"],
-    category: ["women", "woman", "female", "ladies", "အမျိုးသမီး"],
-  },
-  {
-    query: ["unisex", "ကျား/မ ဝတ်"],
-    product: ["unisex"],
-    category: ["unisex"],
-  },
-];
 
 export interface AgentProduct {
   id: string;
@@ -199,7 +137,7 @@ export interface AgentProduct {
 
 /** Which keyword groups the customer's text hits. */
 function hitGroups(lower: string) {
-  return KEYWORD_GROUPS.filter((g) =>
+  return PRODUCT_KEYWORD_GROUPS.filter((g) =>
     g.query.some((q) => keyMatches(lower, q)),
   );
 }
@@ -220,8 +158,8 @@ export function matchProducts<T extends AgentProduct>(
   let groups = hitGroups(lower);
   // "တီရှပ်" contains "ရှပ်" — a T-shirt question must not also pull
   // in every shirt. The specific group wins over the general one.
-  const tshirt = KEYWORD_GROUPS[1];
-  const shirt = KEYWORD_GROUPS[3];
+  const tshirt = PRODUCT_KEYWORD_GROUPS[1];
+  const shirt = PRODUCT_KEYWORD_GROUPS[3];
   if (groups.includes(tshirt)) groups = groups.filter((g) => g !== shirt);
 
   const byKeyword = allProducts.filter((p) => {

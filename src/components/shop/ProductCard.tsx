@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { QuickAddModal } from "./QuickAddModal";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/lib/i18n";
+import { normalizeCategory } from "@/lib/product-search";
 import { AnimatePresence, motion } from "framer-motion";
 import { SOFT_SPRING } from "./motion";
 
@@ -112,7 +113,7 @@ export function ProductCard({
         </div>
         <div className="pt-2">
           <p className="text-[11.5px] font-extrabold uppercase tracking-[0.08em] text-muted-foreground">
-            {product.category}
+            {normalizeCategory(product.category)}
           </p>
           {/* Name + price: stacked on mobile (full name on its own
               line, price under it — the one-row layout truncated
@@ -123,12 +124,12 @@ export function ProductCard({
           <div className="mt-0.5 flex flex-col sm:flex-row sm:items-baseline sm:gap-2">
             <h3
               title={product.name}
-              className="line-clamp-2 min-h-[39px] min-w-0 flex-1 font-sans text-[15px] font-extrabold leading-snug text-ink sm:min-h-0 sm:text-[16.5px] sm:leading-tight"
+              className="line-clamp-2 min-h-[2.5em] min-w-0 flex-1 font-sans text-[15px] font-extrabold leading-snug text-ink sm:text-[16.5px]"
             >
               {product.name}
             </h3>
             <p
-              className="shrink-0 font-display text-[16.5px] font-bold leading-tight text-ink"
+              className="shrink-0 whitespace-nowrap font-display text-[16.5px] font-bold leading-tight text-ink"
               aria-label={soldOut ? t("card.soldOut") : price}
               title={soldOut ? t("card.soldOut") : price}
             >
@@ -144,7 +145,7 @@ export function ProductCard({
                   )}
             </p>
           </div>
-          <div className="mt-1 flex items-center gap-1.5 text-[13px] text-muted-foreground">
+          <div className="mt-1 flex min-h-[20px] items-center gap-1.5 text-[13px] text-muted-foreground">
             <span className="flex shrink-0 gap-1" aria-label={t("card.coloursAria", { colours: colors.join(", ") })}>
               {colors.map((c) => (
                 <span
