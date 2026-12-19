@@ -412,7 +412,7 @@ export function ProductFormFields({
 
   /**
    * "Remove background" (2026-12-19): pick a photo, the background
-   * is removed free in this browser (@imgly/background-removal,
+   * is removed free in this browser (ORMBG via Transformers.js,
    * lazy-loaded on click — src/lib/background-removal.ts), and the
    * transparent PNG then goes through the exact same resize +
    * upload + auto-save flow as a normal photo pick. On failure
@@ -429,10 +429,14 @@ export function ProductFormFields({
       await handleImageSelect(processed);
     } catch {
       setRemovingBg(null);
-      const message =
-        "Background removal failed on this device/browser. The previous photo is still shown — try again, or upload the photo normally.";
-      setPhotoError(message);
-      dispatch(showErrorToast(message));
+      // Fall back to the original photo — a failed removal (offline
+      // first use, weak device) must never block the upload.
+      dispatch(
+        showErrorToast(
+          "Background removal failed — uploading the original photo instead.",
+        ),
+      );
+      await handleImageSelect(file);
     }
   }
 
@@ -893,8 +897,9 @@ export function ProductFormFields({
                 JPG / PNG / WebP — large photos are resized automatically
                 before upload, so phone photos are fine as they are.
                 &ldquo;Remove background&rdquo; cuts the product out onto transparency
-                free in this browser (first use downloads the model, so it
-                can take a while — keep this page open).
+                free in this browser. ပထမအကြိမ်မှာ model (~42MB) download
+                လုပ်ရလို့ ကြာနိုင်ပါတယ် — ဒီ page ကို ပိတ်မပစ်ပါနဲ့။ နောက်အကြိမ်တွေ
+                မြန်သွားပါမယ်။
                 {onMainPhotoChange
                   ? " A new photo saves immediately — no need to press Save changes."
                   : ""}

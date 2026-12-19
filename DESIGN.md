@@ -1119,13 +1119,17 @@ production Neon before the code push): `user.is_staff`,
   env; failures are logged and swallowed — checkout never waits on
   or fails because of Telegram.
 - **Free background removal:** Admin product form Photo section,
-  "Remove background" button — pick a photo and
-  `@imgly/background-removal` cuts it out onto transparency in the
-  admin's own browser (no server/API key/cost; model downloads
-  from IMG.LY CDN on first use, then cached). Lazy dynamic import
-  on click only, progress % on the button, failure keeps the
-  previous photo with a clear error. The transparent PNG then goes
-  through the existing resize (WebP-with-alpha within 5 MB) +
-  upload + auto-save flow. Main photo only; variant/gallery photos
-  upload as before. Note: CSP is still Report-Only (§21) — before
-  enforcing it, allow the IMG.LY resource CDN in `connect-src`.
+  "Remove background" button — pick a photo and ORMBG
+  (`onnx-community/ormbg-ONNX`, Apache-2.0; chosen over
+  `@imgly/background-removal` AGPL-3.0) cuts it out onto
+  transparency in the admin's own browser via Transformers.js
+  (no server/API key/cost; q8 model ~42 MB downloads from
+  Hugging Face on first use, then browser-cached; Burmese
+  first-use notice in the form). WASM only (WebGPU has a reported
+  MaxPool failure on this model). Lazy dynamic import on click
+  only, progress % on the button, failure falls back to uploading
+  the original photo. The transparent PNG then goes through the
+  existing resize (WebP-with-alpha within 5 MB) + upload +
+  auto-save flow. Main photo only; variant/gallery photos upload
+  as before. Note: CSP is still Report-Only (§21) — before
+  enforcing it, allow huggingface.co + its CDN in `connect-src`.
