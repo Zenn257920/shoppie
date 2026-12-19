@@ -51,8 +51,18 @@ const en = {
   "nav.cartAria": "Cart, {count} items",
   "nav.logIn": "Log in",
   "nav.logOut": "Log out",
+  "nav.profile": "Profile",
   "nav.homeAria": "shoppie — home",
   "lang.toggleAria": "Language / ဘာသာစကား",
+
+  // Profile page
+  "profile.title": "Profile",
+  "profile.email": "Email",
+  "profile.phone": "Phone",
+  "profile.saved": "Saved items",
+  "profile.language": "Language",
+  "profile.adminPanel": "Admin panel",
+  "profile.staffPanel": "Staff panel",
 
   // Footer (AuthGate)
   "footer.tagline":
@@ -413,8 +423,17 @@ const my: Record<TranslationKey, string> = {
   "nav.cartAria": "ခြင်းတောင်း၊ ပစ္စည်း {count} ခု",
   "nav.logIn": "ဝင်ရန်",
   "nav.logOut": "ထွက်ရန်",
+  "nav.profile": "ပရိုဖိုင်",
   "nav.homeAria": "shoppie — ပင်မစာမျက်နှာ",
   "lang.toggleAria": "ဘာသာစကား / Language",
+
+  "profile.title": "ပရိုဖိုင်",
+  "profile.email": "အီးမေးလ်",
+  "profile.phone": "ဖုန်းနံပါတ်",
+  "profile.saved": "သိမ်းထားသော ပစ္စည်းများ",
+  "profile.language": "ဘာသာစကား",
+  "profile.adminPanel": "Admin panel",
+  "profile.staffPanel": "ဝန်ထမ်း panel",
 
   "footer.tagline":
     "မြန်မာပြည်အတွက် နေ့စဉ်ဝတ် အဝတ်အစားများ — သပ်ရပ်တဲ့ ချုပ်ရိုး၊ အေးချမ်းတဲ့ အရောင်တွေ၊ ကျပ်ငွေနဲ့ ရိုးသားတဲ့ စျေးနှုန်းများ။",

@@ -30,6 +30,9 @@ function readSaved(): string[] {
 }
 
 function validCategory(value: string): string {
+  // "saved" is linkable (Profile → Saved items: /?category=saved)
+  // even though it is not a shop category.
+  if (value.trim().toLowerCase() === "saved") return "saved";
   const match = SHOP_CATEGORIES.find(
     (c) => c.toLowerCase() === value.trim().toLowerCase(),
   );

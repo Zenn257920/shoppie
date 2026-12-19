@@ -2,12 +2,12 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useSelector } from "react-redux";
 import { motion } from "framer-motion";
 import { SOFT_SPRING } from "./motion";
-import { LogOut, ShoppingBag } from "lucide-react";
-import { signOut, useSession } from "@/lib/auth-client";
+import { CircleUserRound, ShoppingBag } from "lucide-react";
+import { useSession } from "@/lib/auth-client";
 import { selectCartCount } from "@/store/cartSlice";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -30,13 +30,7 @@ import { useLanguage, type Lang } from "@/lib/i18n";
  */
 export function Header() {
   const { lang, setLang, t } = useLanguage();
-  const router = useRouter();
   const pathname = usePathname();
-  const handleSignOut = async () => {
-    await signOut();
-    router.replace("/login");
-    router.refresh();
-  };
   const cartCount = useSelector(selectCartCount);
   const { data: session } = useSession();
   const isAdmin = (session?.user as { is_admin?: boolean } | undefined)
@@ -89,7 +83,7 @@ export function Header() {
                 "shrink-0 text-[12.5px] font-extrabold uppercase tracking-[0.16em] hover:text-brand hover:underline hover:decoration-brand hover:decoration-2 hover:underline-offset-4",
                 link.hideOnMobile && "hidden sm:inline",
                 // The Admin link hides below 360px: at 320px the row
-                // (logo + Orders + Admin + cart + Log out) is ~90px too
+                // (logo + Orders + Admin + cart + account) is ~90px too
                 // wide, and the nav (flex-1 min-w-0) collapses so the
                 // Admin link slides under the cart pill and disappears.
                 // On /admin pages the AdminNav pill bar still gives full
@@ -156,33 +150,36 @@ export function Header() {
           </Link>
         </Button>
         {session?.user ? (
-          // Log out is icon-only below sm: the text button is ~85px
-          // wide and the crowded row would overflow at 320–360px for a
-          // signed-in user (the cart badge makes it worse). The icon
-          // button is 40px; text returns at sm and up.
-          <>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="sm:hidden"
-              aria-label={t("nav.logOut")}
-              onClick={handleSignOut}
+          // Account → /profile (sign out lives at the bottom of the
+          // profile page now). Icon-only below sm so the crowded row
+          // still fits 320–360px; the name shows at sm and up.
+          <Button
+            asChild
+            variant="ghost"
+            size="icon"
+            className={cn(
+              "size-11 shrink-0 sm:w-auto sm:px-3",
+              pathname === "/profile" && "text-brand",
+            )}
+          >
+            <Link
+              href="/profile"
+              aria-label={t("nav.profile")}
+              aria-current={pathname === "/profile" ? "page" : undefined}
             >
-              <LogOut />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="hidden sm:inline-flex"
-              onClick={handleSignOut}
-            >
-              {t("nav.logOut")}
-            </Button>
-          </>
+              <CircleUserRound className="size-6" />
+              <span className="hidden max-w-[120px] truncate sm:inline">
+                {session.user.name}
+              </span>
+            </Link>
+          </Button>
         ) : (
-          <Button asChild variant="ghost" size="sm" className="px-2 sm:px-4">
+          <Button
+            asChild
+            variant="ghost"
+            size="sm"
+            className="min-h-11 px-2 sm:px-4"
+          >
             <Link href="/login">{t("nav.logIn")}</Link>
           </Button>
         )}

@@ -49,8 +49,8 @@ export function detectLang(text: string, hint?: string): AgentLang {
 const FAQ: { keys: string[]; en: string; my: string }[] = [
   {
     keys: ["delivery fee", "delivery charge", "shipping", "ပို့ခ", "deli"],
-    en: "Delivery: 5,000 Ks per order. Yangon 2 days, other listed cities 1 week.",
-    my: "ပို့ခ တစ်အော်ဒါ 5,000 Ks ပါ။ ရန်ကုန် ၂ ရက်၊ အခြားမြို့ကြီးများ ၁ ပတ်အတွင်းပါ။",
+    en: "**Delivery**\n- Fee — **5,000 Ks** / order\n- Yangon — within 2 days\n- Other listed cities — within 1 week",
+    my: "**ပို့ဆောင်ခ**\n- ပို့ခ — **5,000 Ks** / အော်ဒါ\n- ရန်ကုန် — ၂ ရက်အတွင်း\n- အခြားမြို့ — ၁ ပတ်အတွင်း",
   },
   {
     keys: ["how long", "when arrive", "eta", "ဘယ်နှစ်ရက်", "ဘယ်တော့ရောက်"],
@@ -69,8 +69,8 @@ const FAQ: { keys: string[]; en: string; my: string }[] = [
       "ငွေလွှဲ",
       "ငွေပေး",
     ],
-    en: "COD, KBZPay or WavePay. Prepaid? Upload the slip at checkout — checked within 1 hour.",
-    my: "COD, KBZPay, WavePay ရပါတယ်။ ကြိုလွှဲရင် checkout မှာ slip တင်ပေးပါ — ၁ နာရီအတွင်း စစ်ပေးပါတယ်။",
+    en: "**Payment**\n- COD\n- KBZPay\n- WavePay\nPrepaid? Upload the slip at checkout — checked within **1 hour**.",
+    my: "**ငွေချေနည်း**\n- COD\n- KBZPay\n- WavePay\nကြိုလွှဲရင် checkout မှာ slip တင်ပေးပါ — **၁ နာရီအတွင်း** စစ်ပေးပါတယ်။",
   },
   {
     keys: ["slip", "proof", "verify", "screenshot", "စလစ်", "ပြေစာ"],
@@ -199,10 +199,25 @@ export function matchProducts<T extends AgentProduct>(
   return null;
 }
 
-async function productAnswer(
+export interface AgentProductCard {
+  id: string;
+  name: string;
+  price: number;
+  imageUrl: string | null;
+  /** Per-variant stock summary, e.g. "M/Blue: 3" or "out of stock". */
+  stockText: string;
+  inStock: boolean;
+}
+
+export interface AgentReply {
+  reply: string;
+  products?: AgentProductCard[];
+}
+
+async function productAnswerRich(
   text: string,
   lang: AgentLang,
-): Promise<string | null> {
+): Promise<AgentReply | null> {
   const [allProducts, allVariants] = await Promise.all([
     db.select().from(products),
     db.select().from(variants),
@@ -213,12 +228,15 @@ async function productAnswer(
   if (result.matched.length === 0) {
     // Asked for a kind we don't sell — say so, list what exists.
     const names = allProducts.slice(0, 8).map((p) => p.name).join(", ");
-    return lang === "my"
-      ? `အဲဒါမျိုး မရှိသေးပါဘူး။ ရှိတာတွေက: ${names}`
-      : `We don't have that yet. We do have: ${names}`;
+    return {
+      reply:
+        lang === "my"
+          ? `အဲဒါမျိုး မရှိသေးပါဘူး။ ရှိတာတွေက: ${names}`
+          : `We don't have that yet. We do have: ${names}`,
+    };
   }
 
-  const lines = result.matched.slice(0, 8).map((p) => {
+  const cards: AgentProductCard[] = result.matched.slice(0, 8).map((p) => {
     const vs = allVariants.filter((v) => v.productId === p.id);
     const inStock = vs.filter((v) => v.stock > 0);
     const stockText =
@@ -227,11 +245,30 @@ async function productAnswer(
         : lang === "my"
           ? "stock ကုန်နေပါတယ်"
           : "out of stock";
-    return `• ${p.name} — ${formatKs(p.basePrice)} (${stockText})\n${SHOP_URL}/products/${p.id}`;
+    return {
+      id: p.id,
+      name: p.name,
+      price: p.basePrice,
+      imageUrl: p.imageUrl ?? null,
+      stockText,
+      inStock: inStock.length > 0,
+    };
   });
-  return (
-    (lang === "my" ? "ရှိပါတယ်:\n" : "Yes, we have:\n") + lines.join("\n")
+  // Website shows cards; Telegram (plain text) gets lines + links
+  // rebuilt from the same cards in answerCustomer below.
+  return {
+    reply: lang === "my" ? "ရှိပါတယ် 👇" : "Yes, we have 👇",
+    products: cards,
+  };
+}
+
+function productReplyToText(rich: AgentReply): string {
+  if (!rich.products?.length) return rich.reply;
+  const lines = rich.products.map(
+    (p) =>
+      `• ${p.name} — ${formatKs(p.price)} (${p.stockText})\n${SHOP_URL}/products/${p.id}`,
   );
+  return `${rich.reply.replace(" 👇", ":")}\n${lines.join("\n")}`;
 }
 
 async function orderAnswer(
@@ -274,6 +311,7 @@ async function geminiAnswer(
     "Facts you may use: delivery flat 5,000 Ks/order; Yangon within 2 days, other listed cities within 1 week; payment COD, KBZPay, WavePay; prepaid slip verified within 1 hour; full refund if undeliverable; contact 09-666500045.",
     `Live catalogue (only these products exist): ${catalogue || "none"}.`,
     "Never invent products, prices, stock, discounts, promo codes or policies. If unsure, say to call 09-666500045.",
+    "Format lightly: **bold** for key facts, \"- \" lines for lists. No raw URLs, no headings, no tables.",
     `Customer: ${text}`,
   ].join("\n");
   try {
@@ -334,27 +372,27 @@ async function geminiAnswer(
   }
 }
 
-export async function answerCustomer(input: {
+export async function answerCustomerRich(input: {
   message: string;
   langHint?: string;
   /** Signed-in website user id; null for guests and Telegram. */
   userId: string | null;
-}): Promise<string> {
+}): Promise<AgentReply> {
   const text = input.message.trim().slice(0, 1000);
   const lang = detectLang(text, input.langHint);
-  if (!text) return HUMAN_CONTACT[lang];
+  if (!text) return { reply: HUMAN_CONTACT[lang] };
   const lower = text.toLowerCase();
 
   const wantsOrder =
     /track|order status|where is my order|my order|အော်ဒါ.*(အခြေ|ဘယ်|ရောက်)/.test(
       lower,
     );
-  if (wantsOrder && input.userId) return orderAnswer(input.userId, lang);
+  if (wantsOrder && input.userId) return { reply: await orderAnswer(input.userId, lang) };
 
   const faq = faqAnswer(text, lang);
-  if (faq) return faq;
+  if (faq) return { reply: faq };
 
-  const product = await productAnswer(text, lang).catch((e) => {
+  const product = await productAnswerRich(text, lang).catch((e) => {
     console.error(
       `[shop-agent] product lookup failed: ${e instanceof Error ? e.name : "unknown"}`,
     );
@@ -365,7 +403,16 @@ export async function answerCustomer(input: {
   // Unknown question → Gemini (when configured). Fallback only
   // when there is no key or Gemini really fails.
   const ai = await geminiAnswer(text, lang).catch(() => null);
-  if (ai) return ai;
+  if (ai) return { reply: ai };
 
-  return HUMAN_CONTACT[lang];
+  return { reply: HUMAN_CONTACT[lang] };
+}
+
+/** Plain-text reply for Telegram (no cards there). */
+export async function answerCustomer(input: {
+  message: string;
+  langHint?: string;
+  userId: string | null;
+}): Promise<string> {
+  return productReplyToText(await answerCustomerRich(input));
 }

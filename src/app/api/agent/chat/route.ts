@@ -4,7 +4,7 @@ import { NextResponse } from "next/server";
 // the function before our own 25 s abort in shop-agent.ts.
 export const maxDuration = 30;
 import { getCurrentUser } from "@/lib/auth";
-import { answerCustomer } from "@/lib/shop-agent";
+import { answerCustomerRich } from "@/lib/shop-agent";
 
 /**
  * POST /api/agent/chat — website chat widget backend.
@@ -47,10 +47,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Message required" }, { status: 400 });
   }
   const user = await getCurrentUser().catch(() => null);
-  const reply = await answerCustomer({
+  const { reply, products } = await answerCustomerRich({
     message,
     langHint: typeof body?.lang === "string" ? body.lang : undefined,
     userId: user?.id ?? null,
   });
-  return NextResponse.json({ reply });
+  return NextResponse.json({ reply, products: products ?? [] });
 }
