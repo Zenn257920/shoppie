@@ -1124,12 +1124,45 @@ production Neon before the code push): `user.is_staff`,
   `@imgly/background-removal` AGPL-3.0) cuts it out onto
   transparency in the admin's own browser via Transformers.js
   (no server/API key/cost; q8 model ~42 MB downloads from
-  Hugging Face on first use, then browser-cached; Burmese
-  first-use notice in the form). WASM only (WebGPU has a reported
-  MaxPool failure on this model). Lazy dynamic import on click
-  only, progress % on the button, failure falls back to uploading
-  the original photo. The transparent PNG then goes through the
-  existing resize (WebP-with-alpha within 5 MB) + upload +
-  auto-save flow. Main photo only; variant/gallery photos upload
-  as before. Note: CSP is still Report-Only (§21) — before
-  enforcing it, allow huggingface.co + its CDN in `connect-src`.
+  Hugging Face on first use, then browser-cached). WASM only
+  (WebGPU has a reported MaxPool failure on this model). Lazy
+  dynamic import on click only. The transparent PNG then goes
+  through the existing resize (WebP-with-alpha within 5 MB) +
+  upload + auto-save flow. Main photo only; variant/gallery
+  photos upload as before. CSP Report-Only (§21) now allows
+  huggingface.co + its CDNs + cdn.jsdelivr.net in `connect-src`
+  and `blob:` in `worker-src`, so enforcing it later does not
+  break this. Fixes 2026-12-19 (Kaung: "bg remove မရဘူး"):
+  inference runs in a WASM proxy worker (was main thread — page
+  froze, button stuck at 100% after download), the photo is
+  downscaled to ≤1024px before inference, the button shows the
+  real stage (Downloading model… % → Removing background…), and
+  a failure uploads NOTHING and shows the error inline (was:
+  silently uploading the original, so it looked like removal
+  never happened).
+
+## 31. AI sales agent + 2026-12-19 fixes
+
+- **Agent:** website chat widget (`ShopAgent.tsx`, hidden on
+  /admin) + Telegram webhook, one brain (`src/lib/shop-agent.ts`):
+  FAQ → live-DB product answers → own order status (signed-in
+  website only) → Gemini (`GEMINI_API_KEY` in Vercel env,
+  `GEMINI_MODEL` override, default `gemini-3.6-flash` —
+  `gemini-2.0-flash` was shut down 2026-06-01 and silently broke
+  this step) → short human fallback. Burmese product keywords
+  (ဘောင်းဘီ, အင်္ကျီ, တီရှပ်, ပိုလို, ကလေး, အမျိုးသား/အမျိုးသမီး …)
+  match live name/category/description; a kind the shop does not
+  sell gets an honest "don't have that" + what exists. Answers
+  follow the language the customer wrote, not just the site
+  toggle. Chat bubbles wrap long URLs inside the bubble
+  (`overflow-wrap:anywhere`).
+- **Login errors:** wrong email vs wrong password are told apart
+  (EN/မြန်မာ). Better Auth returns one generic code, so after a
+  failed sign-in the form asks the rate-limited
+  `POST /api/auth/login-check` (boolean only). Tradeoff accepted
+  by Kaung: the endpoint reveals whether an email has an account.
+- **Header:** admins no longer see the customer "My orders" link
+  (they use Admin → Orders); customers and staff keep it.
+- **Copy rule (Kaung, 2026-12-19):** no long AI-sounding helper
+  paragraphs in new features — essential short labels only.
+  Errors stay clear but brief.

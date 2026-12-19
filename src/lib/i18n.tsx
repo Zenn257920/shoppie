@@ -336,7 +336,7 @@ const en = {
 
   // Auth (login / register / forgot / reset)
   "auth.intro":
-    "An online shop for everyday clothes and kids' T-shirts",
+    "Everyday clothes",
   "auth.browseProducts": "Browse products",
   "auth.browseAria": "shoppie — browse products",
   "auth.loginHeading": "Login",
@@ -359,6 +359,8 @@ const en = {
   "auth.register": "Register",
   "auth.creatingAccount": "Creating account…",
   "auth.loginFailed": "Login failed",
+  "auth.wrongEmail": "No account with this email. Check the email, or register.",
+  "auth.wrongPassword": "Wrong password. Try again, or use Forgot password.",
   "auth.registrationFailed": "Registration failed",
   "toast.loggedIn": "Logged in",
   "toast.accountCreated": "Account created",
@@ -683,7 +685,7 @@ const my: Record<TranslationKey, string> = {
   "cancel.cancelling": "ဖျက်သိမ်းနေပါသည်…",
 
   "auth.intro":
-    "နေ့စဉ်ဝတ် အဝတ်အစားနဲ့ ကလေးဝတ် တီရှပ်တွေကို အွန်လိုင်းကနေ ဝယ်ယူနိုင်တဲ့ဆိုင်",
+    "နေ့စဉ်ဝတ် အဝတ်အစားများ",
   "auth.browseProducts": "ပစ္စည်းများ ကြည့်ရန်",
   "auth.browseAria": "shoppie — ပစ္စည်းများ ကြည့်ရန်",
   "auth.loginHeading": "ဝင်ရောက်ရန်",
@@ -706,6 +708,8 @@ const my: Record<TranslationKey, string> = {
   "auth.register": "အကောင့်ဖွင့်ရန်",
   "auth.creatingAccount": "အကောင့် ဖွင့်နေပါတယ်…",
   "auth.loginFailed": "ဝင်ရောက်ခြင်း မအောင်မြင်ပါ",
+  "auth.wrongEmail": "ဒီ email နဲ့ အကောင့် မရှိပါ။ Email ပြန်စစ်ပါ၊ ဒါမှမဟုတ် အကောင့်ဖွင့်ပါ။",
+  "auth.wrongPassword": "စကားဝှက် မှားနေပါတယ်။ ထပ်စမ်းပါ၊ ဒါမှမဟုတ် စကားဝှက် မေ့နေပါသလား ကို သုံးပါ။",
   "auth.registrationFailed": "အကောင့်ဖွင့်ခြင်း မအောင်မြင်ပါ",
   "toast.loggedIn": "ဝင်ရောက်ပြီးပါပြီ",
   "toast.accountCreated": "အကောင့် ဖွင့်ပြီးပါပြီ",

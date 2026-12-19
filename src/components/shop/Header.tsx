@@ -46,10 +46,11 @@ export function Header() {
 
   const links = [
     { href: "/", label: t("nav.shop"), shortLabel: t("nav.shop"), hideOnMobile: true, hideBelow360: false, active: pathname === "/" },
-    // Order history is account-only now: guests see no orders link.
-    // Signed-in users see "My orders" (shortened to "Orders" on mobile,
-    // DESIGN.md §14).
-    ...(session?.user
+    // Order history is account-only: guests see no orders link, and
+    // admins don't either (2026-12-19, Kaung) — they manage orders
+    // in Admin, the customer "My orders" link only crowds the row.
+    // Customers and staff keep it ("Orders" on mobile, DESIGN.md §14).
+    ...(session?.user && !isAdmin
       ? [{ href: "/orders", label: t("nav.myOrders"), shortLabel: t("nav.ordersShort"), hideOnMobile: false, hideBelow360: false, active: pathname === "/orders" }]
       : []),
     ...(isAdmin

@@ -158,8 +158,7 @@ export default async function AdminDashboard() {
         </div>
         {recentOrders.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            No orders yet — new orders appear here as soon as a customer
-            checks out.
+            No orders yet.
           </p>
         ) : (
           <RecentOrdersTable orders={recentOrders} />

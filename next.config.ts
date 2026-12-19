@@ -20,9 +20,14 @@ const csp = [
   "img-src 'self' blob: https://*.public.blob.vercel-storage.com",
   "font-src 'self'",
   // vitals.vercel-insights.com receives Vercel Analytics beacons.
-  "connect-src 'self' https://vitals.vercel-insights.com",
-  // Service worker (public/sw.js) and PWA manifest are same-origin.
-  "worker-src 'self'",
+  // huggingface.co + its CDNs serve the admin background-removal
+  // model (ORMBG, downloaded in-browser on first use);
+  // cdn.jsdelivr.net serves the onnxruntime-web WASM runtime.
+  // Without these, enforcing CSP would break bg removal.
+  "connect-src 'self' https://vitals.vercel-insights.com https://huggingface.co https://*.huggingface.co https://cdn-lfs.huggingface.co https://us.aws.cdn.hf.co https://cdn.jsdelivr.net",
+  // Service worker (public/sw.js) and PWA manifest are same-origin;
+  // blob: is the onnxruntime WASM proxy worker (bg removal).
+  "worker-src 'self' blob:",
   "manifest-src 'self'",
   "frame-ancestors 'none'",
   "form-action 'self'",

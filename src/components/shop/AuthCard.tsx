@@ -174,13 +174,33 @@ function LoginForm({ next }: { next?: string }) {
 
     setLoading(true);
     const { error } = await signIn.email(parsed.data);
-    setLoading(false);
     if (error) {
-      const message = error.message ?? t("auth.loginFailed");
+      // Better Auth returns one generic INVALID_EMAIL_OR_PASSWORD.
+      // Ask the rate-limited login-check endpoint which one it was
+      // so the message can say wrong email vs wrong password
+      // (Kaung, 2026-12-19). Any other error (rate limit, server)
+      // keeps the generic message.
+      let message = t("auth.loginFailed");
+      if (error.code === "INVALID_EMAIL_OR_PASSWORD") {
+        const exists = await fetch("/api/auth/login-check", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: parsed.data.email }),
+        })
+          .then((res) => (res.ok ? res.json() : null))
+          .then((data) =>
+            data && typeof data.exists === "boolean" ? data.exists : null,
+          )
+          .catch(() => null);
+        if (exists === true) message = t("auth.wrongPassword");
+        else if (exists === false) message = t("auth.wrongEmail");
+      }
+      setLoading(false);
       setError(message);
       dispatch(showErrorToast(message));
       return;
     }
+    setLoading(false);
     dispatch(showToast(t("toast.loggedIn")));
     router.push(next ?? "/");
     router.refresh();
@@ -442,9 +462,6 @@ export default function AuthCard({
             className="mx-auto h-8 w-auto sm:h-10"
           />
         </Link>
-        <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
-          {t("auth.intro")}
-        </p>
         <Link
           href="/"
           className="mt-1 inline-block text-sm font-bold underline"

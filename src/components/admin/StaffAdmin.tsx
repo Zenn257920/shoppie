@@ -92,11 +92,8 @@ export function StaffAdmin() {
 
   return (
     <div>
-      <p className="mb-4 max-w-prose text-sm font-bold text-ink/80">
-        Staff can open Admin → Orders, view payment proofs, and update
-        order / delivery status. They cannot change products, prices,
-        promo codes or reviews, and cannot manage users. The person
-        must register a normal shop account first.
+      <p className="mb-4 text-sm font-bold text-ink/80">
+        Staff: orders + payment proofs only. Account must exist first.
       </p>
 
       <form
@@ -111,8 +108,8 @@ export function StaffAdmin() {
           type="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          placeholder="Staff member's account email"
-          aria-label="Staff member's account email"
+          placeholder="Staff email"
+          aria-label="Staff email"
           className="w-full max-w-sm rounded-full bg-white"
         />
         <Button type="submit" size="sm" disabled={busy !== null || !email.trim()}>

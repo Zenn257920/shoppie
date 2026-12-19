@@ -26,7 +26,10 @@ import {
   type ProductVariantInput,
 } from "@/lib/product-schema";
 import { resizeImageForUpload } from "@/lib/image-resize";
-import { removeImageBackground } from "@/lib/background-removal";
+import {
+  removeImageBackground,
+  type BgRemovalStage,
+} from "@/lib/background-removal";
 
 /**
  * Shared product form fields for the admin add + edit forms. One editor
@@ -214,10 +217,9 @@ export function ProductFormFields({
   );
   /** True while gallery files are uploading — submit stays disabled. */
   const [uploadingGallery, setUploadingGallery] = useState(false);
-  /** Background-removal progress percent (null = not running). The
-   * model downloads on first use, so this can sit at low percents
-   * for a while on a slow connection — the button says so. */
-  const [removingBg, setRemovingBg] = useState<number | null>(null);
+  /** Background-removal stage (null = not running): model download
+   * percent on first use, then "removing" while it runs. */
+  const [removingBg, setRemovingBg] = useState<BgRemovalStage | null>(null);
   const [variants, setVariants] = useState<VariantRow[]>(() =>
     initialRows(initial),
   );
@@ -422,21 +424,24 @@ export function ProductFormFields({
     if (!file) return;
     setError(null);
     setPhotoError(null);
-    setRemovingBg(0);
+    setRemovingBg({ stage: "downloading", percent: 0 });
     try {
       const processed = await removeImageBackground(file, setRemovingBg);
       setRemovingBg(null);
       await handleImageSelect(processed);
-    } catch {
+    } catch (e) {
       setRemovingBg(null);
-      // Fall back to the original photo — a failed removal (offline
-      // first use, weak device) must never block the upload.
-      dispatch(
-        showErrorToast(
-          "Background removal failed — uploading the original photo instead.",
-        ),
-      );
-      await handleImageSelect(file);
+      // Upload NOTHING on failure (2026-12-19): silently uploading
+      // the original made it look like bg removal "didn't work" —
+      // the photo arrived with its background still on. Show the
+      // error here; "Upload photo" is right there for the original.
+      const detail =
+        e instanceof Error && e.message
+          ? ` (${e.message.slice(0, 120)})`
+          : "";
+      const message = `Background removal failed${detail}. Nothing was uploaded — try again, or use Upload photo.`;
+      setPhotoError(message);
+      dispatch(showErrorToast("Background removal failed"));
     }
   }
 
@@ -791,12 +796,8 @@ export function ProductFormFields({
                 onChange={(e) => setIsSample(e.target.checked)}
                 className="h-5 w-5 accent-ink"
               />
-              Sample product — show the နမူနာ badge on the shop
+              Sample product (နမူနာ badge)
             </label>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Real products should leave this off — the badge is only for
-              sample / placeholder listings.
-            </p>
           </div>
         </FormSection>
 
@@ -867,9 +868,11 @@ export function ProductFormFields({
                   onClick={() => bgFileInputRef.current?.click()}
                   disabled={uploading || removingBg !== null}
                 >
-                  {removingBg !== null
-                    ? `Removing background… ${removingBg}%`
-                    : "Remove background"}
+                  {removingBg === null
+                    ? "Remove background"
+                    : removingBg.stage === "downloading"
+                      ? `Downloading model… ${removingBg.percent}%`
+                      : "Removing background…"}
                 </Button>
                 {imageUrl && (
                   <Button
@@ -894,15 +897,9 @@ export function ProductFormFields({
                 )}
               </div>
               <p className="mt-1.5 text-xs text-muted-foreground">
-                JPG / PNG / WebP — large photos are resized automatically
-                before upload, so phone photos are fine as they are.
-                &ldquo;Remove background&rdquo; cuts the product out onto transparency
-                free in this browser. ပထမအကြိမ်မှာ model (~42MB) download
-                လုပ်ရလို့ ကြာနိုင်ပါတယ် — ဒီ page ကို ပိတ်မပစ်ပါနဲ့။ နောက်အကြိမ်တွေ
-                မြန်သွားပါမယ်။
-                {onMainPhotoChange
-                  ? " A new photo saves immediately — no need to press Save changes."
-                  : ""}
+                JPG / PNG / WebP. Remove background: first use downloads
+                ~42 MB.
+                {onMainPhotoChange ? " New photo saves immediately." : ""}
               </p>
               {photoError && (
                 <p className="mt-2 text-sm font-bold text-destructive">
@@ -950,8 +947,7 @@ export function ProductFormFields({
               )}
             </div>
             <p className="mt-1 text-xs text-muted-foreground">
-              Extra photos shown as thumbnails on the product page, after the
-              main photo above. Use the arrows to change their order.
+              Shown on the product page.
             </p>
             {fieldErrors.galleryImages && (
               <p className="mt-1 text-xs font-bold text-destructive">
@@ -1107,7 +1103,7 @@ export function ProductFormFields({
                     />
                   ) : (
                     <span className="text-xs text-muted-foreground">
-                      No variant photo — product photo will be used
+                      No variant photo
                     </span>
                   )}
                   <Button

@@ -399,9 +399,8 @@ export default function AdminOrdersPage() {
           )}
           {order.proofDuplicateWarning && (
             <p className="mt-2.5 rounded-[10px] bg-yellow-100 px-3.5 py-2.5 text-[13px] font-bold text-yellow-800">
-              Warning: this payment screenshot is identical to one this
-              customer already used on an earlier order. Check it
-              carefully before confirming.
+              Warning: same slip as an earlier order. Check before
+              confirming.
             </p>
           )}
           {order.promoCode && (

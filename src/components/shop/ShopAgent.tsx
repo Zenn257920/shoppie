@@ -17,23 +17,21 @@ const COPY = {
   en: {
     open: "Chat with us",
     title: "Shoppie assistant",
-    hello:
-      "Hello! Ask me about products, prices, stock, delivery or payment.",
+    hello: "Hello! Ask about products, delivery or payment.",
     placeholder: "Type your question…",
     send: "Send",
     thinking: "Thinking…",
-    error: "Something went wrong. Please try again.",
+    error: "Something went wrong. Try again.",
     chips: ["Delivery fee?", "How to pay?", "What products do you have?"],
   },
   my: {
     open: "Chat မေးရန်",
     title: "Shoppie assistant",
-    hello:
-      "မင်္ဂလာပါ။ ပစ္စည်း၊ ဈေးနှုန်း၊ stock၊ ပို့ခ၊ ငွေချေနည်း မေးလို့ရပါတယ်။",
+    hello: "မင်္ဂလာပါ။ ပစ္စည်း၊ ပို့ခ၊ ငွေချေနည်း မေးနိုင်ပါတယ်။",
     placeholder: "မေးခွန်း ရိုက်ပါ…",
     send: "ပို့",
     thinking: "စဉ်းစားနေတယ်…",
-    error: "တစ်ခုခု မှားသွားတယ်။ ထပ်စမ်းကြည့်ပါ။",
+    error: "မှားသွားတယ်။ ထပ်စမ်းကြည့်ပါ။",
     chips: ["ပို့ခ ဘယ်လောက်လဲ", "ငွေ ဘယ်လိုချေရမလဲ", "ပစ္စည်း ဘာတွေရှိလဲ"],
   },
 } as const;
@@ -98,7 +96,7 @@ export function ShopAgent() {
               ×
             </button>
           </div>
-          <div ref={scrollRef} className="flex-1 space-y-2 overflow-y-auto p-3">
+          <div ref={scrollRef} className="flex-1 space-y-2 overflow-x-hidden overflow-y-auto p-3">
             <Bubble from="agent" text={copy.hello} />
             {messages.map((m, i) => (
               <Bubble key={i} from={m.from} text={m.text} />
@@ -111,7 +109,7 @@ export function ShopAgent() {
                     key={chip}
                     type="button"
                     onClick={() => send(chip)}
-                    className="rounded-full border border-black/15 bg-white px-3 py-1.5 text-sm"
+                    className="max-w-full rounded-full border border-black/15 bg-white px-3 py-1.5 text-left text-sm [overflow-wrap:anywhere]"
                   >
                     {chip}
                   </button>
@@ -171,9 +169,12 @@ function Bubble({ from, text }: Msg) {
     <div className={from === "user" ? "flex justify-end" : "flex"}>
       <p
         className={
+          // min-w-0 + overflow-wrap:anywhere: a long product URL (or
+          // any unbroken word) wraps inside the bubble instead of
+          // spilling outside it on a narrow phone screen.
           from === "user"
-            ? "max-w-[85%] rounded-2xl rounded-br-sm bg-[#17140f] px-3 py-2 whitespace-pre-wrap text-[#f4f3f0]"
-            : "max-w-[85%] rounded-2xl rounded-bl-sm bg-[#f4f3f0] px-3 py-2 whitespace-pre-wrap text-[#17140f]"
+            ? "max-w-[85%] min-w-0 rounded-2xl rounded-br-sm bg-[#17140f] px-3 py-2 whitespace-pre-wrap text-[#f4f3f0] [overflow-wrap:anywhere]"
+            : "max-w-[85%] min-w-0 rounded-2xl rounded-bl-sm bg-[#f4f3f0] px-3 py-2 whitespace-pre-wrap text-[#17140f] [overflow-wrap:anywhere]"
         }
       >
         {text}
